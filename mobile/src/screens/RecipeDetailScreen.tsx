@@ -33,7 +33,9 @@ export default function RecipeDetailScreen({
   const { user } = useAuth();
   const userId = user?.id;
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  // Com a letra bem aumentada, a quantidade fica em cima do ingrediente.
+  const empilha = fontScale > 1.3;
 
   const { recipes, updateRecipe } = useRecipesStore();
   const [loading, setLoading] = useState(true);
@@ -166,9 +168,9 @@ export default function RecipeDetailScreen({
           </Text>
           {recipe.ingredients && recipe.ingredients.length > 0 ? (
             recipe.ingredients.map((ing: any, idx: number) => (
-              <View key={idx} style={s.ingrediente}>
-                <Text style={s.quantidade}>{ing.quantity}</Text>
-                <Text style={s.nome}>{ing.name}</Text>
+              <View key={idx} style={[s.ingrediente, empilha && s.empilhado]}>
+                <Text style={[s.quantidade, empilha ? { width: "100%" } : { width: 128 * fontScale }]}>{ing.quantity}</Text>
+                <Text style={[s.nome, empilha && s.nomeEmpilhado]}>{ing.name}</Text>
               </View>
             ))
           ) : (
@@ -182,7 +184,7 @@ export default function RecipeDetailScreen({
             preparo.map((p, i) => (
               <View key={i} style={s.passo}>
                 <Text style={s.numero}>{i + 1}</Text>
-                <Text style={[s.texto, { flex: 1 }]}>{p}</Text>
+                <Text style={[s.texto, { flex: 1, minWidth: 0 }]}>{p}</Text>
               </View>
             ))
           ) : (
@@ -215,8 +217,11 @@ const s = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: cor.risco,
   },
-  quantidade: { width: 128, fontFamily: fonte.forte, fontSize: 19, lineHeight: 26, color: cor.texto },
-  nome: { flex: 1, fontFamily: fonte.texto, fontSize: 19, lineHeight: 26, color: cor.texto },
+  empilhado: { flexDirection: "column", alignItems: "stretch", gap: 0 },
+  nomeEmpilhado: { flex: 0, flexBasis: "auto" },
+  quantidade: { flexShrink: 0, fontFamily: fonte.forte, fontSize: 19, lineHeight: 26, color: cor.texto },
+  // minWidth: palavra única muito longa quebra em vez de sair da tela.
+  nome: { flex: 1, minWidth: 0, fontFamily: fonte.texto, fontSize: 19, lineHeight: 26, color: cor.texto },
   passo: { flexDirection: "row", gap: 14, marginTop: 12 },
   numero: { width: 26, fontFamily: fonte.forte, fontSize: 25, lineHeight: 28, color: cor.linha },
 });

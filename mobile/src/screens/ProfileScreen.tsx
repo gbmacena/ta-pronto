@@ -136,7 +136,7 @@ export default function ProfileScreen({ navigation }: any) {
                   <View style={s.risco}>
                     <PontoCruz risco={b.risco} troca={b.troca} ponto={3.4} />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={s.titulo}>{item.title}</Text>
                     <Text style={s.categoria}>{nomeCategoria(item.category)}</Text>
                   </View>
