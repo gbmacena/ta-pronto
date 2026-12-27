@@ -1,90 +1,52 @@
-import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from "react-native";
-import { Feather } from "@expo/vector-icons";
+import React, { useCallback, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../types/navigation";
 import { useAuth } from "../context/AuthContext";
+import { SEM_CONEXAO } from "../services/erros";
 import { useRecipesStore } from "../store/recipesStore";
-import type { Recipe } from "../store/recipesStore";
+import Busca from "../ui/Busca";
+import Estado from "../ui/Estado";
 import Logo from "../ui/Logo";
-import PanoReceita from "../ui/PanoReceita";
-import { CATEGORIAS } from "../ui/receita";
+import Varal from "../ui/Varal";
+import { CATEGORIAS, filtrar } from "../ui/receita";
 import { MARGEM, cor, fonte } from "../ui/tema";
-
-const VAO = 14;
 
 export default function RecipesScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const userId = user?.id;
-
-  const { recipes, loading, fetchRecipes } = useRecipesStore();
-  const [search, setSearch] = useState("");
-  const [filtered, setFiltered] = useState<Recipe[]>([]);
-  const [categoria, setCategoria] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const largura = (width - MARGEM * 2 - VAO) / 2;
-  const visiveis = categoria
-    ? filtered.filter((r) => r.category === categoria)
-    : filtered;
 
-  useEffect(() => {
-    fetchRecipes(userId);
-  }, [userId]);
+  const { recipes, loading, falhou, fetchRecipes } = useRecipesStore();
+  const [search, setSearch] = useState("");
+  const [categoria, setCategoria] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFiltered(
-      !search
-        ? recipes
-        : recipes.filter(
-            (r) =>
-              r.title.toLowerCase().includes(search.toLowerCase()) ||
-              (r.category &&
-                r.category.toLowerCase().includes(search.toLowerCase()))
-          )
-    );
-  }, [search, recipes]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchRecipes(userId);
+    }, [userId])
+  );
 
-  function handleSearch(text: string) {
-    setSearch(text);
-  }
+  const visiveis = useMemo(
+    () => filtrar(recipes, search, categoria),
+    [recipes, search, categoria]
+  );
 
   const topo = (
     <View>
       <View style={s.marca}>
         <Logo ponto={3} cor="#fff" emLinha />
       </View>
-      <View style={s.busca}>
-        <Feather name="search" size={20} color={cor.linha} />
-        <TextInput
-          style={s.buscaTexto}
-          placeholder="Buscar pelo nome"
-          accessibilityLabel="Buscar receita pelo nome"
-          placeholderTextColor={cor.textoSuave}
-          value={search}
-          onChangeText={handleSearch}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-      </View>
+      <Busca valor={search} aoMudar={setSearch} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         style={{ marginHorizontal: -MARGEM }}
         contentContainerStyle={s.categorias}
       >
@@ -106,44 +68,54 @@ export default function RecipesScreen() {
           );
         })}
       </ScrollView>
+      {falhou && recipes.length > 0 ? (
+        <View style={s.desatualizada} accessibilityRole="alert">
+          <Text style={s.desatualizadaTexto}>
+            Sem conexão. Estas são as receitas já carregadas.
+          </Text>
+          <TouchableOpacity
+            style={s.denovo}
+            onPress={() => fetchRecipes(userId)}
+            accessibilityRole="button"
+          >
+            <Text style={s.denovoTexto}>Tentar de novo</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
     </View>
   );
 
   return (
     <View style={[s.tela, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <FlatList
-        data={loading ? [] : visiveis}
-        numColumns={2}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={topo}
-        columnWrapperStyle={s.varal}
-        contentContainerStyle={s.lista}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item, index }) => (
-          <PanoReceita
-            receita={item}
-            largura={largura}
-            corda={index % 2 === 0 ? width : undefined}
-            onPress={() =>
-              navigation.navigate("DetalheReceita", { id: item.id })
-            }
-          />
-        )}
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator size="large" color="#fff" style={{ marginTop: 48 }} />
+      <Varal
+        receitas={visiveis}
+        topo={topo}
+        carregando={loading && recipes.length === 0}
+        aoAbrir={(id) => navigation.navigate("DetalheReceita", { id })}
+        vazio={
+          falhou && recipes.length === 0 ? (
+            <Estado
+              titulo="As receitas não carregaram"
+              texto={SEM_CONEXAO}
+              acao="Tentar de novo"
+              aoAgir={() => fetchRecipes(userId)}
+            />
+          ) : recipes.length === 0 ? (
+            <Estado
+              titulo="Varal vazio"
+              texto="Ninguém guardou receita ainda. Escreva a primeira em Criar."
+            />
           ) : (
-            <View style={s.vazio}>
-              <View style={s.corda} />
-              <Text style={s.vazioTitulo}>Varal vazio</Text>
-              <Text style={s.vazioTexto}>
-                {search || categoria
-                  ? "Nenhuma receita encontrada."
-                  : "Ainda não há receitas. Crie a primeira em Criar."}
-              </Text>
-            </View>
+            <Estado
+              titulo="Nenhuma receita encontrada"
+              texto="Confira a palavra buscada ou a categoria escolhida."
+              acao="Ver todas"
+              aoAgir={() => {
+                setSearch("");
+                setCategoria(null);
+              }}
+            />
           )
         }
       />
@@ -153,24 +125,8 @@ export default function RecipesScreen() {
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.parede },
-  lista: { paddingHorizontal: MARGEM, paddingBottom: 28 },
-  marca: { paddingTop: 18, paddingBottom: 16 },
-  busca: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: cor.pano,
-    borderRadius: 4,
-    paddingHorizontal: 14,
-  },
-  buscaTexto: {
-    flex: 1,
-    minHeight: 48,
-    marginLeft: 10,
-    fontFamily: fonte.texto,
-    fontSize: 18,
-    color: cor.texto,
-  },
-  categorias: { paddingHorizontal: MARGEM, gap: 20, paddingTop: 6, paddingBottom: 12 },
+  marca: { paddingTop: 12, paddingBottom: 12 },
+  categorias: { paddingHorizontal: MARGEM, gap: 20, paddingBottom: 6 },
   categoria: { minHeight: 48, minWidth: 48, justifyContent: "center" },
   categoriaTexto: { fontFamily: fonte.texto, fontSize: 18, color: "#F6DCE4" },
   categoriaAtiva: { fontFamily: fonte.forte, color: "#fff" },
@@ -180,14 +136,13 @@ const s = StyleSheet.create({
     borderColor: "transparent",
     marginTop: 3,
   },
-  varal: {
-    gap: VAO,
-    marginHorizontal: -MARGEM,
-    paddingHorizontal: MARGEM,
-    marginBottom: 22,
+  desatualizada: { backgroundColor: cor.gema, borderRadius: 4, paddingHorizontal: 14, paddingTop: 10, marginBottom: 14 },
+  desatualizadaTexto: { fontFamily: fonte.texto, fontSize: 17, lineHeight: 23, color: cor.texto },
+  denovo: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
+  denovoTexto: {
+    fontFamily: fonte.forte,
+    fontSize: 17,
+    color: cor.texto,
+    textDecorationLine: "underline",
   },
-  vazio: { alignItems: "center", paddingTop: 20, gap: 8 },
-  corda: { alignSelf: "stretch", marginHorizontal: -MARGEM, height: 2, backgroundColor: "#fff", marginBottom: 28 },
-  vazioTitulo: { fontFamily: fonte.forte, fontSize: 24, color: "#fff" },
-  vazioTexto: { fontFamily: fonte.texto, fontSize: 18, lineHeight: 25, color: "#fff", textAlign: "center" },
 });

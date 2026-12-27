@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,13 +8,14 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../context/AuthContext";
+import { mensagemDeErro } from "../services/erros";
 import type { StackScreenProps } from "../types/navigation";
 import Barrado from "../ui/Barrado";
-import Campo from "../ui/Campo";
+import Botao from "../ui/Botao";
+import Campo, { CampoSenha } from "../ui/Campo";
 import Logo from "../ui/Logo";
 import PontoCruz from "../ui/PontoCruz";
 import { FLOR, MOTIVOS } from "../ui/riscos";
@@ -25,7 +25,7 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
@@ -33,22 +33,25 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
   const ponto = Math.floor(((larguraPano - 36) / 44) * 2) / 2;
 
   const handleLogin = async () => {
+    if (enviando) return;
     setError("");
-    if (!email || !password) {
-      setError("Preencha todos os campos.");
+    if (!email.trim() || !password) {
+      setError("Preencha o e-mail e a senha.");
       return;
     }
+    setEnviando(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       navigation.replace("Main");
-    } catch (e: any) {
-      setError("E-mail ou senha inválidos.");
+    } catch (e) {
+      setError(mensagemDeErro(e, "E-mail ou senha inválidos."));
+      setEnviando(false);
     }
   };
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       style={s.tela}
     >
       <StatusBar style="light" />
@@ -89,43 +92,22 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
             autoCapitalize="none"
             autoComplete="email"
           />
-          <Campo
+          <CampoSenha
             rotulo="Senha"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
+            autoComplete="current-password"
+            returnKeyType="go"
             onSubmitEditing={handleLogin}
-            direita={
-              <TouchableOpacity
-                onPress={() => setShowPassword((prev) => !prev)}
-                style={s.olho}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? "Esconder senha" : "Mostrar senha"
-                }
-              >
-                <Feather
-                  name={showPassword ? "eye" : "eye-off"}
-                  size={20}
-                  color={cor.linha}
-                />
-              </TouchableOpacity>
-            }
           />
           {error ? (
             <Text style={s.erro} accessibilityRole="alert">
               {error}
             </Text>
           ) : null}
-          <TouchableOpacity
-            style={s.botao}
-            onPress={handleLogin}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <Text style={s.botaoTexto}>Entrar</Text>
-          </TouchableOpacity>
+          <Botao onPress={handleLogin} enviando={enviando && "Entrando"}>
+            Entrar
+          </Botao>
           <TouchableOpacity
             style={s.link}
             onPress={() => navigation.replace("Cadastro")}
@@ -147,7 +129,6 @@ const s = StyleSheet.create({
   canteiro: { flexDirection: "row", justifyContent: "space-between", marginTop: 20 },
   form: { flex: 1, justifyContent: "flex-end", gap: 14, paddingTop: 18 },
   frase: { fontFamily: fonte.texto, fontSize: 19, lineHeight: 26, color: "#fff" },
-  olho: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   erro: {
     fontFamily: fonte.forte,
     fontSize: 16,
@@ -156,15 +137,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  botao: {
-    minHeight: 54,
-    borderRadius: 4,
-    backgroundColor: cor.gema,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-  },
-  botaoTexto: { fontFamily: fonte.forte, fontSize: 20, color: cor.texto },
   link: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   linkTexto: {
     fontFamily: fonte.texto,

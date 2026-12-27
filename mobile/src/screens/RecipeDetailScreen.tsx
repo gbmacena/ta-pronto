@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,14 +8,18 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Feather, FontAwesome } from "@expo/vector-icons";
+import { FontAwesome } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import api from "../services/api";
+import { SEM_CONEXAO, mensagemDeErro, semResposta } from "../services/erros";
 import type { StackScreenProps } from "../types/navigation";
 import { useAuth } from "../context/AuthContext";
 import { useRecipesStore } from "../store/recipesStore";
+import { useAviso } from "../ui/Aviso";
+import Barra from "../ui/Barra";
 import Barrado from "../ui/Barrado";
+import Estado from "../ui/Estado";
 import PontoCruz from "../ui/PontoCruz";
 import { bordado } from "../ui/bordado";
 import { nomeCategoria, passos } from "../ui/receita";
@@ -32,9 +35,12 @@ export default function RecipeDetailScreen({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  const { recipes, fetchRecipes, updateRecipe } = useRecipesStore();
+  const { recipes, updateRecipe } = useRecipesStore();
   const [loading, setLoading] = useState(true);
   const [recipe, setRecipe] = useState<any>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [mudando, setMudando] = useState(false);
+  const avisar = useAviso((a) => a.avisar);
 
   useEffect(() => {
     const found = recipes.find((r) => r.id === id);
@@ -54,15 +60,17 @@ export default function RecipeDetailScreen({
       updateRecipe(res.data);
     } catch (e) {
       setRecipe(null);
+      setFalhou(semResposta(e));
     }
     setLoading(false);
   }
 
   async function handleToggleFavorite(recipeId: string, userLiked: boolean) {
     if (!userId) {
-      Alert.alert("Erro", "Usuário não identificado.");
+      avisar("Entre de novo para guardar favoritos.");
       return;
     }
+    setMudando(true);
     try {
       let updatedRecipe;
       if (userLiked) {
@@ -75,38 +83,35 @@ export default function RecipeDetailScreen({
       setRecipe(updatedRecipe);
       updateRecipe(updatedRecipe);
     } catch (e) {
-      Alert.alert("Erro", "Erro ao atualizar favorito. Tente novamente.");
+      avisar(mensagemDeErro(e, "O favorito não mudou. Tente de novo."));
     }
+    setMudando(false);
   }
 
   const barra = (
-    <View style={[s.barra, { paddingTop: insets.top }]}>
-      <TouchableOpacity
-        style={s.acao}
-        onPress={() => navigation.goBack()}
-        accessibilityRole="button"
-        accessibilityLabel="Voltar"
-      >
-        <Feather name="arrow-left" size={26} color="#fff" />
-      </TouchableOpacity>
-      {recipe ? (
-        <TouchableOpacity
-          style={s.acao}
-          onPress={() => handleToggleFavorite(recipe.id, recipe.userLiked)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: !!recipe.userLiked }}
-          accessibilityLabel={
-            recipe.userLiked ? "Tirar dos favoritos" : "Guardar nos favoritos"
-          }
-        >
-          <FontAwesome
-            name={recipe.userLiked ? "heart" : "heart-o"}
-            size={26}
-            color={recipe.userLiked ? cor.gema : "#fff"}
-          />
-        </TouchableOpacity>
-      ) : null}
-    </View>
+    <Barra
+      aoVoltar={() => navigation.goBack()}
+      direita={
+        recipe ? (
+          <TouchableOpacity
+            style={s.acao}
+            onPress={() => handleToggleFavorite(recipe.id, recipe.userLiked)}
+            disabled={mudando}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!recipe.userLiked, busy: mudando }}
+            accessibilityLabel={
+              recipe.userLiked ? "Tirar dos favoritos" : "Guardar nos favoritos"
+            }
+          >
+            <FontAwesome
+              name={recipe.userLiked ? "heart" : "heart-o"}
+              size={26}
+              color={recipe.userLiked ? cor.gema : "#fff"}
+            />
+          </TouchableOpacity>
+        ) : undefined
+      }
+    />
   );
 
   if (loading || !recipe) {
@@ -116,16 +121,26 @@ export default function RecipeDetailScreen({
         {barra}
         <View style={s.centro}>
           {loading ? (
-            <ActivityIndicator size="large" color={cor.linha} />
+            <ActivityIndicator
+              size="large"
+              color={cor.linha}
+              accessibilityLabel="Carregando receita"
+            />
           ) : (
-            <Text style={s.texto}>Receita não encontrada.</Text>
+            <Estado
+              noPano
+              titulo={falhou ? "A receita não carregou" : "Receita não encontrada"}
+              texto={falhou ? SEM_CONEXAO : "Ela pode ter sido excluída por quem a criou."}
+              acao={falhou ? "Tentar de novo" : "Voltar"}
+              aoAgir={falhou ? fetchRecipe : () => navigation.goBack()}
+            />
           )}
         </View>
       </View>
     );
   }
 
-  const b = bordado(recipe.category, recipe.id);
+  const b = bordado(recipe.category, recipe.id, recipe.title);
   const preparo = passos(recipe.instructions);
 
   return (
@@ -183,14 +198,7 @@ export default function RecipeDetailScreen({
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.pano },
-  centro: { flex: 1, alignItems: "center", justifyContent: "center" },
-  barra: {
-    backgroundColor: cor.parede,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    zIndex: 2,
-  },
+  centro: { flex: 1, justifyContent: "center", paddingHorizontal: MARGEM },
   acao: { width: 52, height: 52, alignItems: "center", justifyContent: "center" },
   abertura: { alignItems: "center", paddingTop: 20, paddingBottom: 26 },
   corpo: { paddingHorizontal: MARGEM },
