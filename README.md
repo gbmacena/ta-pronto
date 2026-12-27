@@ -1,10 +1,8 @@
-# 🍲 Tá Pronto
+# Tá Pronto
 
-**Aplicativo de receitas para o dia a dia**, criado com o objetivo de facilitar o acesso, organização e descoberta de receitas caseiras. Idealizado para ajudar pessoas como minhas tias e minha mãe, que antes utilizavam cadernos e agora podem buscar, salvar e organizar receitas direto no celular.
+Aplicativo de celular para guardar, buscar e organizar receitas. Fiz pensando nas minhas tias e na minha mãe, que anotavam tudo em cadernos.
 
----
-
-## 📱 Telas
+## Telas
 
 ### Entrar, lista de receitas e receita aberta
 
@@ -14,24 +12,19 @@
 
 ![Nova receita, favoritos, perfil e confirmação para excluir](./previews/conta.png)
 
----
+## Funcionalidades
 
-## ✨ Funcionalidades
+- Cadastro, edição e remoção de receitas
+- Visualização de receitas de outros usuários
+- Favoritar receitas para acesso rápido
+- Cadastro, login e edição de perfil
+- Filtro de receitas por categoria
+- Autenticação via JWT: só quem criou a receita pode editar ou excluir
+- Documentação da API com Swagger
 
-- ✅ Cadastro, edição e remoção de receitas
-- ✅ Visualização de receitas de outros usuários
-- ✅ Favoritar receitas para acesso rápido
-- ✅ Cadastro, login e edição de perfil
-- ✅ Filtro de receitas por categoria
-- ✅ Autenticação via JWT: só quem criou a receita pode editar ou excluir
-- ✅ Documentação da API com Swagger
-- ✅ Aplicativo mobile com interface amigável
+## Tecnologias utilizadas
 
----
-
-## 🛠️ Tecnologias utilizadas
-
-### 🔹 Backend
+### Backend
 - **NestJS**
 - **TypeScript**
 - **Prisma**
@@ -40,15 +33,13 @@
 - **Swagger**
 - **Jest (testes automatizados)**
 
-### 🔹 Frontend (Mobile)
+### Frontend (Mobile)
 - **React Native**
 - **Expo**
 - **TypeScript**
 - **Zustand**
 
----
-
-## 🚀 Como rodar
+## Como rodar
 
 Você precisa de Node 20 e de um PostgreSQL rodando.
 
@@ -94,8 +85,6 @@ npm test          # não precisa de banco
 npm run test:e2e  # precisa do banco do .env
 ```
 
----
-
-## 👨‍💻 Autor
+## Autor
 
 Desenvolvido por **Gabriel Macena**
