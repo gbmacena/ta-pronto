@@ -34,13 +34,6 @@ export default function AppNavigator() {
         <Stack.Screen
           name="DetalheReceita"
           component={RecipeDetailScreen}
-          options={{
-            headerShown: true,
-            title: "Detalhes da Receita",
-            headerTitleStyle: { color: "#2563eb", fontWeight: "bold" },
-            headerBackTitle: "Voltar",
-            headerBackVisible: true,
-          }}
         />
         <Stack.Screen name="EditarPerfil" component={EditProfileScreen} />
         <Stack.Screen

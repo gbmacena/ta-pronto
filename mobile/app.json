@@ -3,32 +3,32 @@
     "name": "Ta pronto",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.png",
+    "icon": "./assets/icone.png",
     "slug": "ta-pronto",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/logo.png",
+      "image": "./assets/abertura.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#8F1239"
     },
     "ios": {
       "supportsTablet": true,
       "splash": {
-        "image": "./assets/logo.png",
+        "image": "./assets/abertura.png",
         "resizeMode": "contain",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#8F1239"
       }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/icone-android.png",
+        "backgroundColor": "#8F1239"
       },
       "edgeToEdgeEnabled": true
     },
     "web": {
-      "favicon": "./assets/logo.png"
+      "favicon": "./assets/icone.png"
     }
   }
 }

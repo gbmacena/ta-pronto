@@ -5,10 +5,13 @@ import FavoritesScreen from "../screens/FavoritesScreen";
 import CreateRecipeScreen from "../screens/CreateRecipeScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import { Feather } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { cor, fonte } from "../ui/tema";
 
 const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -21,8 +24,16 @@ export default function TabNavigator() {
           if (route.name === "Perfil") iconName = "user";
           return <Feather name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: "#2563eb",
-        tabBarInactiveTintColor: "#888",
+        tabBarActiveTintColor: cor.gema,
+        tabBarInactiveTintColor: "#F6DCE4",
+        tabBarLabelStyle: { fontFamily: fonte.forte, fontSize: 13, lineHeight: 17 },
+        tabBarStyle: {
+          height: 64 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 6,
+          backgroundColor: cor.paredeFunda,
+          borderTopWidth: 0,
+        },
       })}
     >
       <Tab.Screen
@@ -30,7 +41,7 @@ export default function TabNavigator() {
         component={RecipesScreen}
         options={{
           title: "Receitas",
-          headerTitleStyle: { color: "#2563eb", fontWeight: "bold" },
+          headerShown: false,
         }}
       />
       <Tab.Screen
@@ -38,7 +49,7 @@ export default function TabNavigator() {
         component={FavoritesScreen}
         options={{
           title: "Favoritos",
-          headerTitleStyle: { color: "#2563eb", fontWeight: "bold" },
+          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
         }}
       />
       <Tab.Screen
@@ -46,7 +57,8 @@ export default function TabNavigator() {
         component={CreateRecipeScreen}
         options={{
           title: "Criar Receita",
-          headerTitleStyle: { color: "#2563eb", fontWeight: "bold" },
+          tabBarLabel: "Criar",
+          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
         }}
       />
       <Tab.Screen
@@ -54,7 +66,7 @@ export default function TabNavigator() {
         component={ProfileScreen}
         options={{
           title: "Perfil",
-          headerTitleStyle: { color: "#2563eb", fontWeight: "bold" },
+          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
         }}
       />
     </Tab.Navigator>
