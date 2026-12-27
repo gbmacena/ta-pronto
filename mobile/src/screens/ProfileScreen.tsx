@@ -1,26 +1,48 @@
-import { useFocusEffect } from "@react-navigation/native";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  FlatList,
-  Alert,
   ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import { useAuth } from "../context/AuthContext";
 import { Feather } from "@expo/vector-icons";
+import { StatusBar } from "expo-status-bar";
+import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
-import RecipeCard from "../components/RecipeCard";
+import { SEM_CONEXAO, mensagemDeErro } from "../services/erros";
+import { useRecipesStore } from "../store/recipesStore";
+import type { Recipe } from "../store/recipesStore";
+import { useAviso } from "../ui/Aviso";
+import Barrado from "../ui/Barrado";
+import Botao from "../ui/Botao";
+import Confirmar from "../ui/Confirmar";
+import Estado from "../ui/Estado";
+import Monograma from "../ui/Monograma";
+import PontoCruz from "../ui/PontoCruz";
+import { bordado } from "../ui/bordado";
+import { nomeCategoria } from "../ui/receita";
+import { MARGEM, cor, fonte } from "../ui/tema";
 
 export default function ProfileScreen({ navigation }: any) {
-  const { user } = useAuth();
-  const [myRecipes, setMyRecipes] = useState<any[]>([]);
+  const { user, logout } = useAuth();
+  const { fetchRecipes, setRecipes } = useRecipesStore();
+  const avisar = useAviso((a) => a.avisar);
+  const insets = useSafeAreaInsets();
+  const largura = useWindowDimensions().width - MARGEM * 2;
+  const [myRecipes, setMyRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [aExcluir, setAExcluir] = useState<Recipe | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExcluir, setErroExcluir] = useState("");
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       if (user?.id) fetchMyRecipes();
     }, [user?.id])
   );
@@ -30,189 +52,195 @@ export default function ProfileScreen({ navigation }: any) {
     try {
       const res = await api.get(`/recipes/by-user/${user.id}`);
       setMyRecipes(res.data);
+      setFalhou(false);
     } catch {
       setMyRecipes([]);
+      setFalhou(true);
     }
     setLoading(false);
   }
 
-  function handleEditProfile() {
-    navigation.navigate("EditarPerfil");
+  async function handleDelete() {
+    if (!aExcluir) return;
+    setErroExcluir("");
+    setExcluindo(true);
+    try {
+      await api.delete(`/recipes/${aExcluir.id}`);
+      setMyRecipes((atuais) => atuais.filter((r) => r.id !== aExcluir.id));
+      setAExcluir(null);
+      avisar("Receita excluída.");
+      fetchRecipes(user.id);
+    } catch (e) {
+      setErroExcluir(mensagemDeErro(e, "A receita não foi excluída. Tente de novo."));
+    }
+    setExcluindo(false);
   }
 
-  function handleEditRecipe(recipeId: string) {
-    navigation.navigate("EditarReceita", { id: recipeId });
+  function handleLogout() {
+    logout();
+    setRecipes([]);
+    navigation.getParent()?.reset({ index: 0, routes: [{ name: "Login" }] });
   }
 
-  async function handleDeleteRecipe(recipeId: string) {
-    Alert.alert(
-      "Remover Receita",
-      "Tem certeza que deseja remover esta receita?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Remover",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await api.delete(`/recipes/${recipeId}`);
-              fetchMyRecipes();
-            } catch {
-              Alert.alert("Erro", "Erro ao remover receita");
-            }
-          },
-        },
-      ]
-    );
-  }
+  if (!user) return <View style={s.tela} />;
 
-  if (!user) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.info}>Usuário não encontrado.</Text>
+  const topo = (
+    <View style={{ marginBottom: 18 }}>
+      <View style={[s.cartao, { paddingTop: insets.top + 20 }]}>
+        <Monograma nome={user.name} ponto={6} />
+        <Text style={s.nome} accessibilityRole="header">
+          {user.name}
+        </Text>
+        <Text style={s.email}>{user.email}</Text>
+        <View style={s.conta}>
+          <View style={{ flexGrow: 1 }}>
+            <Botao tipo="contorno" onPress={() => navigation.navigate("EditarPerfil")}>
+              Editar perfil
+            </Botao>
+          </View>
+          <View style={{ flexGrow: 1 }}>
+            <Botao tipo="contorno" onPress={handleLogout}>
+              Sair
+            </Botao>
+          </View>
+        </View>
       </View>
-    );
-  }
+      <Barrado largura={largura} cor={cor.gema} furo={cor.parede} />
+      <Text style={s.secao} accessibilityRole="header">
+        Minhas receitas
+      </Text>
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.avatar}>
-        <Feather name="user" size={48} color="#2563eb" />
-      </View>
-      <Text style={styles.name}>{user.name}</Text>
-      <Text style={styles.email}>{user.email}</Text>
-
-      <TouchableOpacity style={styles.editBtn} onPress={handleEditProfile}>
-        <Feather name="edit" size={20} color="#fff" />
-        <Text style={styles.editText}>Editar Perfil</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.section}>Minhas Receitas</Text>
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#2563eb"
-          style={{ marginTop: 20 }}
-        />
-      ) : myRecipes.length === 0 ? (
-        <View style={{ alignItems: "center", marginTop: 40 }}>
-          <Feather name="frown" size={40} color="#2563eb" />
-          <Text style={{ color: "#888", marginTop: 10 }}>
-            Você ainda não criou receitas.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={myRecipes}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <View
-              style={{
-                marginBottom: 10,
-                position: "relative",
-                width: "100%",
-              }}
-            >
-              <RecipeCard
-                recipe={item}
-                onPress={() =>
-                  navigation.navigate("DetalheReceita", { id: item.id })
-                }
-              />
-              <View
-                style={{
-                  flexDirection: "row",
-                  position: "absolute",
-                  right: 18,
-                  top: 18,
-                  zIndex: 2,
-                }}
-              >
+    <View style={s.tela}>
+      <StatusBar style="light" />
+      <FlatList
+        data={myRecipes}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={topo}
+        contentContainerStyle={{ paddingHorizontal: MARGEM, paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => {
+          const b = bordado(item.category, item.id, item.title);
+          return (
+            <View style={{ marginBottom: 14 }}>
+              <View style={s.pano}>
                 <TouchableOpacity
-                  onPress={() =>
-                    navigation.navigate("EditarReceita", { id: item.id })
-                  }
-                  style={{ marginRight: 12, padding: 4 }}
+                  style={s.receita}
+                  onPress={() => navigation.navigate("DetalheReceita", { id: item.id })}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir ${item.title}`}
                 >
-                  <Feather name="edit" size={18} color="#2563eb" />
+                  <View style={s.risco}>
+                    <PontoCruz risco={b.risco} troca={b.troca} ponto={3.4} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.titulo}>{item.title}</Text>
+                    <Text style={s.categoria}>{nomeCategoria(item.category)}</Text>
+                  </View>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => handleDeleteRecipe(item.id)}
-                  style={{ padding: 4 }}
-                >
-                  <Feather name="trash-2" size={18} color="#ef4444" />
-                </TouchableOpacity>
+                <View style={s.acoes}>
+                  <TouchableOpacity
+                    style={s.acao}
+                    onPress={() => navigation.navigate("EditarReceita", { id: item.id })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar ${item.title}`}
+                  >
+                    <Feather name="edit-2" size={17} color={cor.linha} />
+                    <Text style={s.acaoTexto}>Editar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={s.acao}
+                    onPress={() => {
+                      setErroExcluir("");
+                      setAExcluir(item);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Excluir ${item.title}`}
+                  >
+                    <Feather name="trash-2" size={17} color={cor.linha} />
+                    <Text style={s.acaoTexto}>Excluir</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
+              <Barrado largura={largura} cor={b.barra} furo={cor.parede} />
             </View>
-          )}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          showsVerticalScrollIndicator={false}
-          style={{ width: "100%" }}
-        />
-      )}
+          );
+        }}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator
+              size="large"
+              color="#fff"
+              style={{ marginTop: 24 }}
+              accessibilityLabel="Carregando suas receitas"
+            />
+          ) : falhou ? (
+            <Estado
+              titulo="Suas receitas não carregaram"
+              texto={SEM_CONEXAO}
+              acao="Tentar de novo"
+              aoAgir={fetchMyRecipes}
+            />
+          ) : (
+            <Estado
+              titulo="Você ainda não guardou receitas"
+              texto="Elas aparecem aqui para editar ou excluir."
+              acao="Escrever a primeira"
+              aoAgir={() => navigation.navigate("Criar Receita")}
+            />
+          )
+        }
+      />
+      <Confirmar
+        visivel={!!aExcluir}
+        titulo="Excluir esta receita?"
+        texto={`“${aExcluir?.title || ""}” sai do app para todo mundo e não dá para recuperar.`}
+        confirmar="Excluir receita"
+        enviando={excluindo && "Excluindo"}
+        erro={erroExcluir}
+        aoConfirmar={handleDelete}
+        aoCancelar={() => setAExcluir(null)}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f3f4f6",
-    alignItems: "center",
-    padding: 24,
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cor.parede },
+  cartao: { backgroundColor: cor.pano, paddingHorizontal: 16, paddingBottom: 18, alignItems: "center" },
+  nome: {
+    fontFamily: fonte.forte,
+    fontSize: 27,
+    lineHeight: 33,
+    color: cor.linha,
+    textAlign: "center",
+    marginTop: 12,
   },
-  avatar: {
-    backgroundColor: "#e0e7ff",
-    borderRadius: 50,
-    width: 90,
-    height: 90,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 18,
-    marginTop: 24,
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#2563eb",
-    marginBottom: 6,
-  },
-  email: {
-    fontSize: 16,
-    color: "#444",
-    marginBottom: 32,
-  },
-  editBtn: {
+  email: { fontFamily: fonte.texto, fontSize: 17, lineHeight: 24, color: cor.textoSuave, textAlign: "center" },
+  conta: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16, alignSelf: "stretch" },
+  secao: { fontFamily: fonte.forte, fontSize: 25, lineHeight: 32, color: "#fff", marginTop: 20 },
+  pano: { backgroundColor: cor.pano },
+  receita: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, paddingBottom: 12 },
+  risco: { width: 72, alignItems: "center" },
+  titulo: { fontFamily: fonte.forte, fontSize: 19, lineHeight: 24, color: cor.texto },
+  categoria: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 22, color: cor.textoSuave, marginTop: 2 },
+  acoes: {
     flexDirection: "row",
-    backgroundColor: "#2563eb",
-    paddingVertical: 12,
-    paddingHorizontal: 32,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 8,
-    marginBottom: 24,
+    marginHorizontal: 14,
+    borderTopWidth: 2,
+    borderStyle: "dashed",
+    borderColor: cor.risco,
   },
-  editText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
-    marginLeft: 8,
-  },
-  section: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#2563eb",
-    alignSelf: "flex-start",
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  center: {
+  acao: {
     flex: 1,
+    minHeight: 48,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
-  info: {
-    color: "#888",
-    fontSize: 16,
-  },
+  acaoTexto: { fontFamily: fonte.forte, fontSize: 17, color: cor.linha },
 });

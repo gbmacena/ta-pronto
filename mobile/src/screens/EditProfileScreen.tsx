@@ -1,157 +1,124 @@
 import React, { useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
   KeyboardAvoidingView,
-  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Feather } from "@expo/vector-icons";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
+import { emailValido, mensagemDeErro } from "../services/erros";
+import type { StackScreenProps } from "../types/navigation";
+import { useAviso } from "../ui/Aviso";
+import Barra from "../ui/Barra";
+import Barrado from "../ui/Barrado";
+import Botao from "../ui/Botao";
+import Campo from "../ui/Campo";
+import Monograma from "../ui/Monograma";
+import { MARGEM, cor, fonte } from "../ui/tema";
 
-export default function EditProfileScreen({ navigation }: any) {
+export default function EditProfileScreen({
+  navigation,
+}: StackScreenProps<"EditarPerfil">) {
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
+  const [erros, setErros] = useState<{ name?: string; email?: string }>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const avisar = useAviso((a) => a.avisar);
+  const insets = useSafeAreaInsets();
+  const largura = Math.min(useWindowDimensions().width, 480) - MARGEM * 2;
 
   async function handleSave() {
+    if (loading) return;
     setError("");
+    const novos: typeof erros = {};
+    if (!name.trim()) novos.name = "Escreva o seu nome.";
+    if (!emailValido(email)) novos.email = "Escreva um e-mail completo, como nome@exemplo.com.";
+    setErros(novos);
+    if (Object.keys(novos).length) return;
+
     setLoading(true);
+    const dados = { name: name.trim(), email: email.trim() };
     try {
-      const res = await api.put(`/users/${user.id}`, { name, email });
-      setUser({ ...user, name, email });
-      Alert.alert("Sucesso", "Perfil atualizado com sucesso!");
+      await api.put(`/users/${user.id}`, dados);
+      setUser({ ...user, ...dados });
+      avisar("Perfil salvo.");
       navigation.goBack();
-    } catch (e: any) {
-      setError(e?.response?.data?.message || "Erro ao atualizar perfil");
+    } catch (e) {
+      setError(mensagemDeErro(e, "O perfil não foi salvo. Tente de novo."));
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (
-    <LinearGradient
-      colors={["#e0e7ff", "#fff", "#2563eb"]}
-      style={styles.container}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.inner}
-      >
-        <View style={styles.card}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: 22,
-              width: "100%",
-            }}
-          >
-            <TouchableOpacity
-              style={{ padding: 6, position: "absolute", left: 0, zIndex: 2 }}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Feather name="arrow-left" size={22} color="#2563eb" />
-            </TouchableOpacity>
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <Text style={[styles.title, { marginBottom: 0 }]}>
-                Editar Perfil
+    <View style={s.tela}>
+      <StatusBar style="light" />
+      <Barra titulo="Editar perfil" aoVoltar={() => navigation.goBack()} />
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={[s.rolagem, { paddingBottom: insets.bottom + 24 }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ width: largura }}>
+            <View style={s.pano}>
+              <Monograma nome={name} ponto={6} />
+            </View>
+            <Barrado largura={largura} cor={cor.gema} furo={cor.parede} />
+          </View>
+          <View style={[s.form, { width: largura }]}>
+            <Campo
+              rotulo="Nome"
+              value={name}
+              onChangeText={setName}
+              erro={erros.name}
+              autoComplete="name"
+              autoCapitalize="words"
+            />
+            <Campo
+              rotulo="E-mail"
+              value={email}
+              onChangeText={setEmail}
+              erro={erros.email}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+            />
+            {error ? (
+              <Text style={s.erro} accessibilityRole="alert">
+                {error}
               </Text>
+            ) : null}
+            <View style={{ marginTop: 6 }}>
+              <Botao onPress={handleSave} enviando={loading && "Salvando"}>
+                Salvar perfil
+              </Botao>
             </View>
           </View>
-          <TextInput
-            style={[styles.input, { marginBottom: 14 }]}
-            placeholder="Nome"
-            placeholderTextColor="#888"
-            value={name}
-            onChangeText={setName}
-          />
-          <TextInput
-            style={[styles.input, { marginBottom: 14 }]}
-            placeholder="E-mail"
-            placeholderTextColor="#888"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={email}
-            onChangeText={setEmail}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <TouchableOpacity
-            style={[styles.button, loading && { opacity: 0.7 }]}
-            onPress={handleSave}
-            disabled={loading}
-          >
-            <Text style={styles.buttonText}>
-              {loading ? "Salvando..." : "Salvar"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  inner: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  card: {
-    width: "90%",
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    padding: 28,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-    alignItems: "center",
-    position: "relative",
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#2563eb",
-    marginBottom: 22,
-  },
-  input: {
-    width: "100%",
-    backgroundColor: "#f3f4f6",
-    borderRadius: 8,
-    padding: 14,
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cor.parede },
+  rolagem: { flexGrow: 1, alignItems: "center" },
+  pano: { backgroundColor: cor.pano, paddingVertical: 20, alignItems: "center" },
+  form: { gap: 16, paddingTop: 22 },
+  erro: {
+    fontFamily: fonte.forte,
     fontSize: 16,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  button: {
-    width: "100%",
-    backgroundColor: "#2563eb",
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 6,
-  },
-  buttonText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 17,
-  },
-  error: {
-    color: "#ef4444",
-    marginBottom: 8,
-    fontSize: 14,
-    textAlign: "center",
+    lineHeight: 22,
+    color: cor.texto,
+    backgroundColor: cor.gema,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
 });
