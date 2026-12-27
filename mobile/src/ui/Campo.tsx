@@ -14,6 +14,7 @@ type Props = React.ComponentProps<typeof TextInput> & {
   /** Campo sobre o pano branco: ganha contorno e texto vinho. */
   noPano?: boolean;
   direita?: React.ReactNode;
+  campoRef?: React.Ref<TextInput>;
 };
 
 export default function Campo({
@@ -24,6 +25,7 @@ export default function Campo({
   semRotulo,
   noPano,
   direita,
+  campoRef,
   style,
   multiline,
   editable = true,
@@ -46,6 +48,7 @@ export default function Campo({
         ]}
       >
         <TextInput
+          ref={campoRef}
           accessibilityLabel={nome || rotulo}
           accessibilityHint={recado}
           style={[s.input, multiline && s.area, style]}

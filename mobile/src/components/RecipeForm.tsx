@@ -1,9 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
   useWindowDimensions,
@@ -71,6 +72,14 @@ function validate(values: RecipeFields) {
   return { errors, ok: !errors.title && !errors.ingredients.some(Boolean) };
 }
 
+/** Chave do primeiro campo com erro, na ordem da tela. */
+function firstError(errors: Errors) {
+  if (errors.title) return "title";
+  const idx = errors.ingredients.findIndex(Boolean);
+  if (idx < 0) return undefined;
+  return `${errors.ingredients[idx].quantity ? "quantity" : "name"}-${idx}`;
+}
+
 interface Props {
   values: RecipeFields;
   onChange: (values: RecipeFields) => void;
@@ -101,7 +110,25 @@ export default function RecipeForm({
   const [errors, setErrors] = useState<Errors>({ ingredients: [] });
   const [invalid, setInvalid] = useState(false);
   const scroll = useRef<ScrollView>(null);
-  const ingredientsY = useRef(0);
+  const content = useRef<View>(null);
+  const inputs = useRef<Record<string, TextInput | null>>({});
+  // Muda a cada envio barrado, para a tela ir até o erro depois de mostrar os recados.
+  const [rejected, setRejected] = useState(0);
+
+  useEffect(() => {
+    if (!rejected) return;
+    const input = inputs.current[firstError(errors) || ""];
+    if (!input || !content.current) return;
+    input.focus();
+    input.measureLayout(content.current, (_x, y) => {
+      // Sobra espaço para o rótulo aparecer acima do campo.
+      scroll.current?.scrollTo({ y: Math.max(0, y - 24 - 28 * fontScale), animated: true });
+    });
+  }, [rejected]);
+
+  const keep = (key: string) => (input: TextInput | null) => {
+    inputs.current[key] = input;
+  };
 
   function set<K extends keyof RecipeFields>(field: K, value: RecipeFields[K]) {
     const next = { ...values, [field]: value };
@@ -128,10 +155,7 @@ export default function RecipeForm({
       onSubmit(cleanRecipe(values));
       return;
     }
-    scroll.current?.scrollTo({
-      y: check.errors.title ? 0 : Math.max(0, ingredientsY.current - 12),
-      animated: true,
-    });
+    setRejected((n) => n + 1);
   }
 
   return (
@@ -142,151 +166,156 @@ export default function RecipeForm({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Barrado largura={width} cor={cor.parede} furo={cor.pano} />
-        <View style={s.body}>
-          <Campo
-            noPano
-            editable={!loading}
-            rotulo="Nome da receita"
-            value={values.title}
-            onChangeText={(v) => set("title", v)}
-            erro={errors.title}
-          />
-          <Campo
-            noPano
-            editable={!loading}
-            rotulo="Descrição"
-            dica="Opcional. Um detalhe que ajude quem vai fazer."
-            value={values.description}
-            onChangeText={(v) => set("description", v)}
-            multiline
-            style={{ minHeight: 100 }}
-          />
+        <View ref={content} collapsable={false}>
+          <Barrado largura={width} cor={cor.parede} furo={cor.pano} />
+          <View style={s.body}>
+            <Campo
+              noPano
+              editable={!loading}
+              campoRef={keep("title")}
+              rotulo="Nome da receita"
+              value={values.title}
+              onChangeText={(v) => set("title", v)}
+              erro={errors.title}
+            />
+            <Campo
+              noPano
+              editable={!loading}
+              rotulo="Descrição"
+              dica="Opcional. Um detalhe que ajude quem vai fazer."
+              value={values.description}
+              onChangeText={(v) => set("description", v)}
+              multiline
+              style={{ minHeight: 100 }}
+            />
 
-          <View>
-            <Text style={s.section} accessibilityRole="header">
-              Categoria
-            </Text>
-            <View style={s.categories}>
-              {CATEGORIAS.map((c) => {
-                const active = values.category === c.valor;
-                return (
-                  <TouchableOpacity
-                    key={c.valor}
-                    style={[s.category, { width: categoryWidth }, active && s.categoryActive]}
-                    onPress={() => set("category", c.valor)}
-                    disabled={loading}
-                    activeOpacity={0.8}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
-                    accessibilityLabel={c.nome}
-                  >
-                    <View style={s.motif}>
-                      <PontoCruz
-                        risco={MOTIVOS[c.valor]}
-                        ponto={2.8}
-                        cor={active ? undefined : "#B79AA4"}
+            <View>
+              <Text style={s.section} accessibilityRole="header">
+                Categoria
+              </Text>
+              <View style={s.categories}>
+                {CATEGORIAS.map((c) => {
+                  const active = values.category === c.valor;
+                  return (
+                    <TouchableOpacity
+                      key={c.valor}
+                      style={[s.category, { width: categoryWidth }, active && s.categoryActive]}
+                      onPress={() => set("category", c.valor)}
+                      disabled={loading}
+                      activeOpacity={0.8}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      accessibilityLabel={c.nome}
+                    >
+                      <View style={s.motif}>
+                        <PontoCruz
+                          risco={MOTIVOS[c.valor]}
+                          ponto={2.8}
+                          cor={active ? undefined : "#B79AA4"}
+                        />
+                      </View>
+                      <Text style={[s.categoryText, active && s.categoryTextActive]}>
+                        {c.nome}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View>
+              <Text style={s.section} accessibilityRole="header">
+                Ingredientes
+              </Text>
+              {values.ingredients.map((ing, idx) => (
+                <View key={idx} style={s.ingredient}>
+                  <View style={[s.fields, narrow && { flexDirection: "column", gap: 10 }]}>
+                    <View style={narrow ? undefined : { flex: 5 }}>
+                      <Campo
+                        noPano
+                        editable={!loading}
+                        campoRef={keep(`quantity-${idx}`)}
+                        rotulo="Quantidade"
+                        semRotulo={!narrow && idx > 0}
+                        nome={`Quantidade do ingrediente ${idx + 1}`}
+                        placeholder="2 xícaras"
+                        style={s.short}
+                        value={ing.quantity}
+                        onChangeText={(v) => changeIngredient(idx, "quantity", v)}
+                        erro={errors.ingredients[idx]?.quantity}
+                        autoCapitalize="none"
                       />
                     </View>
-                    <Text style={[s.categoryText, active && s.categoryTextActive]}>
-                      {c.nome}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          <View onLayout={(e) => (ingredientsY.current = e.nativeEvent.layout.y)}>
-            <Text style={s.section} accessibilityRole="header">
-              Ingredientes
-            </Text>
-            {values.ingredients.map((ing, idx) => (
-              <View key={idx} style={s.ingredient}>
-                <View style={[s.fields, narrow && { flexDirection: "column", gap: 10 }]}>
-                  <View style={narrow ? undefined : { flex: 5 }}>
-                    <Campo
-                      noPano
-                      editable={!loading}
-                      rotulo="Quantidade"
-                      semRotulo={!narrow && idx > 0}
-                      nome={`Quantidade do ingrediente ${idx + 1}`}
-                      placeholder="2 xícaras"
-                      style={s.short}
-                      value={ing.quantity}
-                      onChangeText={(v) => changeIngredient(idx, "quantity", v)}
-                      erro={errors.ingredients[idx]?.quantity}
-                      autoCapitalize="none"
-                    />
+                    <View style={narrow ? undefined : { flex: 6 }}>
+                      <Campo
+                        noPano
+                        editable={!loading}
+                        campoRef={keep(`name-${idx}`)}
+                        rotulo="Ingrediente"
+                        semRotulo={!narrow && idx > 0}
+                        nome={`Nome do ingrediente ${idx + 1}`}
+                        placeholder="farinha"
+                        style={s.short}
+                        value={ing.name}
+                        onChangeText={(v) => changeIngredient(idx, "name", v)}
+                        erro={errors.ingredients[idx]?.name}
+                        autoCapitalize="none"
+                      />
+                    </View>
                   </View>
-                  <View style={narrow ? undefined : { flex: 6 }}>
-                    <Campo
-                      noPano
-                      editable={!loading}
-                      rotulo="Ingrediente"
-                      semRotulo={!narrow && idx > 0}
-                      nome={`Nome do ingrediente ${idx + 1}`}
-                      placeholder="farinha"
-                      style={s.short}
-                      value={ing.name}
-                      onChangeText={(v) => changeIngredient(idx, "name", v)}
-                      erro={errors.ingredients[idx]?.name}
-                      autoCapitalize="none"
-                    />
-                  </View>
+                  {values.ingredients.length > 1 ? (
+                    <TouchableOpacity
+                      disabled={loading}
+                      style={[
+                        s.remove,
+                        { marginTop: !narrow && idx > 0 ? 2 : 6 + 22 * fontScale },
+                      ]}
+                      onPress={() =>
+                        set("ingredients", values.ingredients.filter((_, i) => i !== idx))
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tirar ingrediente ${idx + 1}`}
+                    >
+                      <Feather name="x" size={22} color={cor.linha} />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
-                {values.ingredients.length > 1 ? (
-                  <TouchableOpacity
-                    disabled={loading}
-                    style={[
-                      s.remove,
-                      { marginTop: !narrow && idx > 0 ? 2 : 6 + 22 * fontScale },
-                    ]}
-                    onPress={() =>
-                      set("ingredients", values.ingredients.filter((_, i) => i !== idx))
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`Tirar ingrediente ${idx + 1}`}
-                  >
-                    <Feather name="x" size={22} color={cor.linha} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ))}
-            <TouchableOpacity
-              style={s.add}
-              disabled={loading}
-              onPress={() =>
-                set("ingredients", [...values.ingredients, { name: "", quantity: "" }])
-              }
-              accessibilityRole="button"
-              accessibilityLabel="Mais um ingrediente"
-            >
-              <Feather name="plus" size={20} color={cor.linha} />
-              <Text style={s.addText}>Mais um ingrediente</Text>
-            </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={s.add}
+                disabled={loading}
+                onPress={() =>
+                  set("ingredients", [...values.ingredients, { name: "", quantity: "" }])
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Mais um ingrediente"
+              >
+                <Feather name="plus" size={20} color={cor.linha} />
+                <Text style={s.addText}>Mais um ingrediente</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Campo
+              noPano
+              editable={!loading}
+              rotulo="Modo de preparo"
+              dica="Escreva um passo por linha: eles aparecem numerados."
+              value={values.instructions}
+              onChangeText={(v) => set("instructions", v)}
+              multiline
+            />
+
+            {invalid || submitError ? (
+              <Text style={s.error} accessibilityRole="alert">
+                {invalid
+                  ? "Falta preencher. Veja os recados abaixo dos campos."
+                  : submitError}
+              </Text>
+            ) : null}
+            <Botao tipo="vinho" onPress={submit} enviando={loading && submittingLabel}>
+              {submitLabel}
+            </Botao>
           </View>
-
-          <Campo
-            noPano
-            editable={!loading}
-            rotulo="Modo de preparo"
-            dica="Escreva um passo por linha: eles aparecem numerados."
-            value={values.instructions}
-            onChangeText={(v) => set("instructions", v)}
-            multiline
-          />
-
-          {invalid || submitError ? (
-            <Text style={s.error} accessibilityRole="alert">
-              {invalid
-                ? "Falta preencher. Veja os recados abaixo dos campos."
-                : submitError}
-            </Text>
-          ) : null}
-          <Botao tipo="vinho" onPress={submit} enviando={loading && submittingLabel}>
-            {submitLabel}
-          </Botao>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
