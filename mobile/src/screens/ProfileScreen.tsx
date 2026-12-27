@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -30,11 +30,15 @@ import { MARGEM, cor, fonte } from "../ui/tema";
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, logout } = useAuth();
-  const { fetchRecipes } = useRecipesStore();
+  const { fetchRecipes, removeRecipe, excluidas } = useRecipesStore();
   const avisar = useAviso((a) => a.avisar);
   const insets = useSafeAreaInsets();
   const largura = useWindowDimensions().width - MARGEM * 2;
-  const [myRecipes, setMyRecipes] = useState<Recipe[]>([]);
+  const [carregadas, setCarregadas] = useState<Recipe[]>([]);
+  const myRecipes = useMemo(
+    () => carregadas.filter((r) => !excluidas.includes(r.id)),
+    [carregadas, excluidas]
+  );
   const [loading, setLoading] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [aExcluir, setAExcluir] = useState<Recipe | null>(null);
@@ -51,10 +55,10 @@ export default function ProfileScreen({ navigation }: any) {
     setLoading(true);
     try {
       const res = await api.get("/recipes/mine");
-      setMyRecipes(res.data);
+      setCarregadas(res.data);
       setFalhou(false);
     } catch {
-      setMyRecipes([]);
+      setCarregadas([]);
       setFalhou(true);
     }
     setLoading(false);
@@ -66,7 +70,7 @@ export default function ProfileScreen({ navigation }: any) {
     setExcluindo(true);
     try {
       await api.delete(`/recipes/${aExcluir.id}`);
-      setMyRecipes((atuais) => atuais.filter((r) => r.id !== aExcluir.id));
+      removeRecipe(aExcluir.id);
       setAExcluir(null);
       avisar("Receita excluída.");
       fetchRecipes();

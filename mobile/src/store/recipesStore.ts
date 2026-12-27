@@ -18,6 +18,9 @@ type RecipesStore = {
   /** Receita recém-criada: entra na lista sem esperar a próxima busca. */
   addRecipe: (recipe: Recipe) => void;
   updateRecipe: (recipe: Recipe) => void;
+  /** Ids excluídos aqui: uma busca feita antes da exclusão não traz a receita de volta. */
+  excluidas: string[];
+  removeRecipe: (id: string) => void;
   setRecipes: (recipes: Recipe[]) => void;
 };
 
@@ -30,6 +33,7 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
   recipes: [],
   loading: false,
   falhou: false,
+  excluidas: [],
   async fetchRecipes() {
     const pedido = ++ultimoPedido;
     const jaCriadas = novas;
@@ -42,7 +46,9 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
         novas = novas.filter((n) => !jaCriadas.includes(n));
         const chegou = new Set(res.data.map((r: Recipe) => r.id));
         set({
-          recipes: [...res.data, ...novas.filter((n) => !chegou.has(n.id))],
+          recipes: [...res.data, ...novas.filter((n) => !chegou.has(n.id))].filter(
+            (r) => !get().excluidas.includes(r.id)
+          ),
           falhou: false,
         });
       }
@@ -62,6 +68,12 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
       recipes: get().recipes.map((r: Recipe) =>
         r.id === recipe.id ? recipe : r
       ),
+    });
+  },
+  removeRecipe(id: string) {
+    set({
+      excluidas: [...get().excluidas, id],
+      recipes: get().recipes.filter((r) => r.id !== id),
     });
   },
   setRecipes(recipes: Recipe[]) {
