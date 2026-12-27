@@ -1,6 +1,18 @@
-# 🍲 TáPronto
+# 🍲 Tá Pronto
 
 **Aplicativo de receitas para o dia a dia**, criado com o objetivo de facilitar o acesso, organização e descoberta de receitas caseiras. Idealizado para ajudar pessoas como minhas tias e minha mãe, que antes utilizavam cadernos e agora podem buscar, salvar e organizar receitas direto no celular.
+
+---
+
+## 📱 Telas
+
+### Entrar, lista de receitas e receita aberta
+
+![Entrar, lista de receitas, ingredientes e modo de preparo](./previews/receitas.png)
+
+### Criar, favoritos e perfil
+
+![Nova receita, favoritos, perfil e confirmação para excluir](./previews/conta.png)
 
 ---
 
