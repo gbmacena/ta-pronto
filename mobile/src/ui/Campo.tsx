@@ -109,6 +109,8 @@ const s = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 48,
+    // O foco aparece na borda da caixa; sem isto a web desenha outra por dentro.
+    outlineWidth: 0,
     paddingHorizontal: 12,
     fontFamily: fonte.texto,
     fontSize: 18,
