@@ -14,7 +14,7 @@ type RecipesStore = {
   loading: boolean;
   /** A última busca na API falhou; `recipes` guarda o que já tinha chegado. */
   falhou: boolean;
-  fetchRecipes: (userId?: string) => Promise<void>;
+  fetchRecipes: () => Promise<void>;
   /** Receita recém-criada: entra na lista sem esperar a próxima busca. */
   addRecipe: (recipe: Recipe) => void;
   updateRecipe: (recipe: Recipe) => void;
@@ -30,12 +30,12 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
   recipes: [],
   loading: false,
   falhou: false,
-  async fetchRecipes(userId?: string) {
+  async fetchRecipes() {
     const pedido = ++ultimoPedido;
     const jaCriadas = novas;
     set({ loading: true });
     try {
-      const res = await api.get("/recipes", { params: { userId } });
+      const res = await api.get("/recipes");
       // Uma resposta atrasada não passa por cima de outra mais nova.
       if (pedido > ultimoAplicado) {
         ultimoAplicado = pedido;

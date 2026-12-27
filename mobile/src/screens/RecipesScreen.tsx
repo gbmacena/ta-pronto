@@ -28,7 +28,7 @@ export default function RecipesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchRecipes(userId);
+      if (userId) fetchRecipes();
     }, [userId])
   );
 
@@ -75,7 +75,7 @@ export default function RecipesScreen() {
           </Text>
           <TouchableOpacity
             style={s.denovo}
-            onPress={() => fetchRecipes(userId)}
+            onPress={fetchRecipes}
             accessibilityRole="button"
           >
             <Text style={s.denovoTexto}>Tentar de novo</Text>
@@ -99,7 +99,7 @@ export default function RecipesScreen() {
               titulo="As receitas não carregaram"
               texto={SEM_CONEXAO}
               acao="Tentar de novo"
-              aoAgir={() => fetchRecipes(userId)}
+              aoAgir={fetchRecipes}
             />
           ) : recipes.length === 0 ? (
             <Estado

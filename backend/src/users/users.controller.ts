@@ -7,8 +7,11 @@ import {
   Delete,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard, UserId } from '../auth/auth.guard';
 import { PublicUser, UsersService } from './users.service';
 import {
   CreateUserSchema,
@@ -25,6 +28,7 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 @ApiTags('users')
@@ -58,14 +62,24 @@ export class UsersController {
   }
 
   @Put(':id')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Atualizar usuário' })
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateUserSwaggerDto })
   @ApiResponse({ status: 200, description: 'Usuário atualizado com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A conta é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
   @ApiResponse({ status: 409, description: 'E-mail já cadastrado.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async update(@Param('id') id: string, @Body() body: unknown): Promise<PublicUser> {
+  async update(
+    @Param('id') id: string,
+    @UserId() userId: string,
+    @Body() body: unknown,
+  ): Promise<PublicUser> {
+    if (id !== userId) {
+      throw new ForbiddenException('Esta conta é de outra pessoa');
+    }
     try {
       const userData = UpdateUserSchema.parse(body);
       return await this.usersService.update(id, userData);
@@ -83,11 +97,20 @@ export class UsersController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Deletar usuário' })
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({ status: 200, description: 'Usuário deletado com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A conta é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
-  async delete(@Param('id') id: string): Promise<PublicUser> {
+  async delete(
+    @Param('id') id: string,
+    @UserId() userId: string,
+  ): Promise<PublicUser> {
+    if (id !== userId) {
+      throw new ForbiddenException('Esta conta é de outra pessoa');
+    }
     try {
       return await this.usersService.delete(id);
     } catch (e) {

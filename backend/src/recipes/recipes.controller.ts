@@ -9,8 +9,11 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard, UserId } from '../auth/auth.guard';
 import { RecipesService } from './recipes.service';
 import {
   CreateRecipeSchema,
@@ -27,18 +30,20 @@ import {
   ApiBody,
   ApiParam,
   ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 @ApiTags('recipes')
+@ApiBearerAuth()
+@UseGuards(AuthGuard)
 @Controller('recipes')
 export class RecipesController {
   constructor(private readonly recipesService: RecipesService) {}
 
   @Get()
   @ApiOperation({
-    summary: 'Listar receitas (todas ou favoritas de um usuário)',
+    summary: 'Listar receitas (todas ou só as suas favoritas)',
   })
-  @ApiQuery({ name: 'userId', required: false, type: String })
   @ApiQuery({
     name: 'onlyFavorites',
     required: false,
@@ -50,24 +55,31 @@ export class RecipesController {
     description: 'Lista de receitas retornada com sucesso.',
   })
   async getAll(
-    @Query('userId') userId?: string,
+    @UserId() userId: string,
     @Query('onlyFavorites') onlyFavorites?: string,
   ): Promise<any[]> {
-    if (onlyFavorites === 'true' && userId) {
+    if (onlyFavorites === 'true') {
       return this.recipesService.getFavoritesByUser(userId);
     }
     return this.recipesService.getAllWithFavorites(userId);
   }
 
+  // Antes de ':id', senão "mine" seria lido como um id.
+  @Get('mine')
+  @ApiOperation({ summary: 'Listar receitas criadas por quem está logado' })
+  @ApiResponse({ status: 200, description: 'Lista de receitas do usuário.' })
+  async getMine(@UserId() userId: string) {
+    return this.recipesService.getByUser(userId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Buscar receita por ID' })
   @ApiParam({ name: 'id', type: String })
-  @ApiQuery({ name: 'userId', required: false, type: String })
   @ApiResponse({ status: 200, description: 'Receita encontrada.' })
   @ApiResponse({ status: 404, description: 'Receita não encontrada.' })
   async getById(
     @Param('id') id: string,
-    @Query('userId') userId?: string,
+    @UserId() userId: string,
   ): Promise<any> {
     return this.recipesService.getByIdWithFavorite(id, userId);
   }
@@ -77,10 +89,13 @@ export class RecipesController {
   @ApiBody({ type: CreateRecipeSwaggerDto })
   @ApiResponse({ status: 201, description: 'Receita criada com sucesso.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async create(@Body() body: unknown): Promise<Recipe> {
+  async create(
+    @UserId() userId: string,
+    @Body() body: unknown,
+  ): Promise<Recipe> {
     try {
       const recipeData = CreateRecipeSchema.parse(body);
-      return await this.recipesService.create(recipeData);
+      return await this.recipesService.create(userId, recipeData);
     } catch (e) {
       if (e instanceof ZodError) {
         throw new BadRequestException(
@@ -98,15 +113,17 @@ export class RecipesController {
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateRecipeSwaggerDto })
   @ApiResponse({ status: 200, description: 'Receita atualizada com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A receita é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Receita não encontrada.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
   async update(
     @Param('id') id: string,
+    @UserId() userId: string,
     @Body() body: unknown,
   ): Promise<Recipe> {
     try {
       const recipeData = UpdateRecipeSchema.parse(body);
-      return await this.recipesService.update(id, recipeData);
+      return await this.recipesService.update(id, userId, recipeData);
     } catch (e) {
       if (e instanceof ZodError) {
         throw new BadRequestException(
@@ -114,6 +131,7 @@ export class RecipesController {
         );
       }
       if (e instanceof NotFoundException) throw e;
+      if (e instanceof ForbiddenException) throw e;
       if (e instanceof BadRequestException) throw e;
       throw new BadRequestException('Erro ao atualizar receita');
     }
@@ -123,12 +141,17 @@ export class RecipesController {
   @ApiOperation({ summary: 'Deletar receita' })
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({ status: 200, description: 'Receita deletada com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A receita é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Receita não encontrada.' })
-  async delete(@Param('id') id: string): Promise<Recipe> {
+  async delete(
+    @Param('id') id: string,
+    @UserId() userId: string,
+  ): Promise<Recipe> {
     try {
-      return await this.recipesService.delete(id);
+      return await this.recipesService.delete(id, userId);
     } catch (e) {
       if (e instanceof NotFoundException) throw e;
+      if (e instanceof ForbiddenException) throw e;
       throw new BadRequestException('Erro ao deletar receita');
     }
   }
@@ -136,15 +159,6 @@ export class RecipesController {
   @Post(':id/favorite')
   @ApiOperation({ summary: 'Adicionar receita aos favoritos' })
   @ApiParam({ name: 'id', type: String })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        userId: { type: 'string', example: 'user-id-123' },
-      },
-      required: ['userId'],
-    },
-  })
   @ApiResponse({ status: 201, description: 'Receita favoritada com sucesso.' })
   @ApiResponse({
     status: 404,
@@ -153,7 +167,7 @@ export class RecipesController {
   @ApiResponse({ status: 409, description: 'Já está nos favoritos.' })
   async addFavorite(
     @Param('id') recipeId: string,
-    @Body('userId') userId: string,
+    @UserId() userId: string,
   ): Promise<Favorite> {
     try {
       return await this.recipesService.addFavorite(recipeId, userId);
@@ -167,28 +181,8 @@ export class RecipesController {
   @Delete(':id/favorite')
   @ApiOperation({ summary: 'Remover receita dos favoritos' })
   @ApiParam({ name: 'id', type: String })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        userId: { type: 'string', example: 'user-id-123' },
-      },
-      required: ['userId'],
-    },
-  })
   @ApiResponse({ status: 200, description: 'Receita removida dos favoritos.' })
-  async removeFavorite(
-    @Param('id') id: string,
-    @Body('userId') userId: string,
-  ) {
+  async removeFavorite(@Param('id') id: string, @UserId() userId: string) {
     return this.recipesService.removeFavorite(id, userId);
-  }
-
-  @Get('by-user/:userId')
-  @ApiOperation({ summary: 'Listar receitas criadas por um usuário' })
-  @ApiParam({ name: 'userId', type: String })
-  @ApiResponse({ status: 200, description: 'Lista de receitas do usuário.' })
-  async getByUser(@Param('userId') userId: string) {
-    return this.recipesService.getByUser(userId);
   }
 }

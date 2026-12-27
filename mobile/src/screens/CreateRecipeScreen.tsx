@@ -3,7 +3,6 @@ import { StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import RecipeForm, { EMPTY_RECIPE } from "../components/RecipeForm";
 import type { RecipeFields } from "../components/RecipeForm";
-import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 import { mensagemDeErro } from "../services/erros";
 import { useRecipesStore } from "../store/recipesStore";
@@ -12,7 +11,6 @@ import Barra from "../ui/Barra";
 import { cor } from "../ui/tema";
 
 export default function CreateRecipeScreen({ navigation }: any) {
-  const { user } = useAuth();
   const { addRecipe, fetchRecipes } = useRecipesStore.getState();
   const avisar = useAviso((a) => a.avisar);
   const [values, setValues] = useState<RecipeFields>(EMPTY_RECIPE);
@@ -25,10 +23,10 @@ export default function CreateRecipeScreen({ navigation }: any) {
     setError("");
     setLoading(true);
     try {
-      const { data } = await api.post("/recipes", { ...recipe, createdById: user.id });
+      const { data } = await api.post("/recipes", recipe);
       // A API devolve a receita sem os ingredientes.
       if (data?.id) addRecipe({ ...recipe, ...data, ingredients: recipe.ingredients });
-      fetchRecipes(user.id);
+      fetchRecipes();
       setValues(EMPTY_RECIPE);
       setFormId((n) => n + 1);
       avisar("Receita guardada.");

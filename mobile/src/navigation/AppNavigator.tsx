@@ -1,4 +1,9 @@
-import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
+import { useEffect, useRef } from "react";
+import {
+  DefaultTheme,
+  NavigationContainer,
+  useNavigationContainerRef,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
@@ -10,6 +15,8 @@ import EditProfileScreen from "../screens/EditProfileScreen";
 import TabNavigator from "./TabNavigator";
 import type { RootStackParamList } from "../types/navigation";
 import EditRecipeScreen from "../screens/EditRecipeScreen";
+import { useAuth } from "../context/AuthContext";
+import { useRecipesStore } from "../store/recipesStore";
 import { cor } from "../ui/tema";
 
 // Fundo vinho também entre uma tela e outra.
@@ -21,8 +28,21 @@ const tema = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function AppNavigator() {
+  const { token } = useAuth();
+  const navigation = useNavigationContainerRef<RootStackParamList>();
+  const tinhaSessao = useRef(false);
+
+  // A sessão terminou, pelo botão Sair ou pelo servidor: volta para a entrada.
+  useEffect(() => {
+    if (tinhaSessao.current && !token) {
+      useRecipesStore.getState().setRecipes([]);
+      navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+    }
+    tinhaSessao.current = !!token;
+  }, [token]);
+
   return (
-    <NavigationContainer theme={tema}>
+    <NavigationContainer ref={navigation} theme={tema}>
       <Stack.Navigator
         initialRouteName="Login"
         screenOptions={{ headerShown: false }}

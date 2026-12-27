@@ -30,7 +30,7 @@ import { MARGEM, cor, fonte } from "../ui/tema";
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, logout } = useAuth();
-  const { fetchRecipes, setRecipes } = useRecipesStore();
+  const { fetchRecipes } = useRecipesStore();
   const avisar = useAviso((a) => a.avisar);
   const insets = useSafeAreaInsets();
   const largura = useWindowDimensions().width - MARGEM * 2;
@@ -50,7 +50,7 @@ export default function ProfileScreen({ navigation }: any) {
   async function fetchMyRecipes() {
     setLoading(true);
     try {
-      const res = await api.get(`/recipes/by-user/${user.id}`);
+      const res = await api.get("/recipes/mine");
       setMyRecipes(res.data);
       setFalhou(false);
     } catch {
@@ -69,17 +69,11 @@ export default function ProfileScreen({ navigation }: any) {
       setMyRecipes((atuais) => atuais.filter((r) => r.id !== aExcluir.id));
       setAExcluir(null);
       avisar("Receita excluída.");
-      fetchRecipes(user.id);
+      fetchRecipes();
     } catch (e) {
       setErroExcluir(mensagemDeErro(e, "A receita não foi excluída. Tente de novo."));
     }
     setExcluindo(false);
-  }
-
-  function handleLogout() {
-    logout();
-    setRecipes([]);
-    navigation.getParent()?.reset({ index: 0, routes: [{ name: "Login" }] });
   }
 
   if (!user) return <View style={s.tela} />;
@@ -99,7 +93,7 @@ export default function ProfileScreen({ navigation }: any) {
             </Botao>
           </View>
           <View style={{ flexGrow: 1 }}>
-            <Botao tipo="contorno" onPress={handleLogout}>
+            <Botao tipo="contorno" onPress={logout}>
               Sair
             </Botao>
           </View>

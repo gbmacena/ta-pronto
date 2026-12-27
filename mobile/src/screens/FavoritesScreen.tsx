@@ -28,7 +28,7 @@ export default function FavoritesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchFavorites();
+      if (userId) fetchFavorites();
     }, [userId])
   );
 
@@ -36,7 +36,7 @@ export default function FavoritesScreen() {
     setLoading(true);
     try {
       const res = await api.get("/recipes", {
-        params: { userId, onlyFavorites: true },
+        params: { onlyFavorites: true },
       });
       setFavorites(res.data);
       setFalhou(false);

@@ -25,9 +25,6 @@ export class CreateRecipeSwaggerDto {
   })
   category!: string;
 
-  @ApiProperty({ example: 'user-id-123' })
-  createdById!: string;
-
   @ApiProperty({ type: [IngredientSwaggerDto] })
   ingredients!: IngredientSwaggerDto[];
 }
@@ -53,7 +50,6 @@ export const CreateRecipeSchema = z.object({
     'BEBIDA',
     'LANCHE',
   ]),
-  createdById: z.string(),
   ingredients: z.array(CreateIngredientSchema),
 });
 export type CreateRecipeDto = z.infer<typeof CreateRecipeSchema>;
