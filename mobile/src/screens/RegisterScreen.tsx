@@ -11,7 +11,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import api from "../services/api";
-import { emailValido, mensagemDeErro } from "../services/erros";
+import { erroDoEmail, erroDoNome, mensagemDeErro } from "../services/erros";
 import type { StackScreenProps } from "../types/navigation";
 import { useAviso } from "../ui/Aviso";
 import Barrado from "../ui/Barrado";
@@ -21,7 +21,9 @@ import Logo from "../ui/Logo";
 import Monograma from "../ui/Monograma";
 import { MARGEM, cor, fonte } from "../ui/tema";
 
-type Erros = { name?: string; email?: string; password?: string };
+function erroDaSenha(senha: string) {
+  return senha.length < 6 ? "A senha precisa de pelo menos 6 caracteres." : undefined;
+}
 
 export default function RegisterScreen({
   navigation,
@@ -29,28 +31,33 @@ export default function RegisterScreen({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [erros, setErros] = useState<Erros>({});
+  // Depois de uma tentativa inválida, cada recado some assim que o campo fica certo.
+  const [conferir, setConferir] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const avisar = useAviso((a) => a.avisar);
   const insets = useSafeAreaInsets();
   const larguraPano = Math.min(useWindowDimensions().width, 480) - MARGEM * 2;
 
+  const todos = {
+    name: erroDoNome(name),
+    email: erroDoEmail(email),
+    password: erroDaSenha(password),
+  };
+  const erros: Partial<typeof todos> = conferir ? todos : {};
+
   async function handleRegister() {
     if (loading) return;
     setError("");
-    const novos: Erros = {};
-    if (!name.trim()) novos.name = "Escreva o seu nome.";
-    if (!emailValido(email)) novos.email = "Escreva um e-mail completo, como nome@exemplo.com.";
-    if (password.length < 6) novos.password = "A senha precisa de pelo menos 6 caracteres.";
-    setErros(novos);
-    if (Object.keys(novos).length) return;
+    const invalido = Object.values(todos).some(Boolean);
+    setConferir(invalido);
+    if (invalido) return;
 
     setLoading(true);
     try {
       await api.post("/users", { email: email.trim(), name: name.trim(), password });
       avisar("Conta criada. Agora é só entrar.");
-      navigation.replace("Login");
+      if (navigation.isFocused()) navigation.replace("Login");
     } catch (e) {
       setError(mensagemDeErro(e, "A conta não foi criada. Confira os dados e tente de novo."));
       setLoading(false);
@@ -82,6 +89,7 @@ export default function RegisterScreen({
             value={name}
             onChangeText={setName}
             erro={erros.name}
+            editable={!loading}
             autoComplete="name"
             autoCapitalize="words"
           />
@@ -90,6 +98,7 @@ export default function RegisterScreen({
             value={email}
             onChangeText={setEmail}
             erro={erros.email}
+            editable={!loading}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -99,6 +108,7 @@ export default function RegisterScreen({
             value={password}
             onChangeText={setPassword}
             erro={erros.password}
+            editable={!loading}
             dica="Pelo menos 6 caracteres."
             autoComplete="new-password"
             returnKeyType="go"

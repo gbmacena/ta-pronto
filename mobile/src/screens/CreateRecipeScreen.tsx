@@ -26,13 +26,16 @@ export default function CreateRecipeScreen({ navigation }: any) {
     setLoading(true);
     try {
       await api.post("/recipes", { ...recipe, createdById: user.id });
-      await fetchRecipes(user.id);
+      fetchRecipes(user.id);
       setValues(EMPTY_RECIPE);
       setFormId((n) => n + 1);
       avisar("Receita guardada.");
-      navigation.navigate("Receitas");
+      // Quem trocou de aba durante o envio continua onde está.
+      if (navigation.isFocused()) navigation.navigate("Receitas");
     } catch (e) {
-      setError(mensagemDeErro(e, "A receita não foi guardada. Tente de novo."));
+      const texto = mensagemDeErro(e, "A receita não foi guardada. Tente de novo.");
+      setError(texto);
+      if (!navigation.isFocused()) avisar(`A receita não foi guardada. ${texto}`);
     }
     setLoading(false);
   }

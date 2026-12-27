@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -11,13 +11,14 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
-import { emailValido, mensagemDeErro } from "../services/erros";
+import { erroDoEmail, erroDoNome, mensagemDeErro } from "../services/erros";
 import type { StackScreenProps } from "../types/navigation";
 import { useAviso } from "../ui/Aviso";
 import Barra from "../ui/Barra";
 import Barrado from "../ui/Barrado";
 import Botao from "../ui/Botao";
 import Campo from "../ui/Campo";
+import GuardaSaida from "../ui/GuardaSaida";
 import Monograma from "../ui/Monograma";
 import { MARGEM, cor, fonte } from "../ui/tema";
 
@@ -27,31 +28,43 @@ export default function EditProfileScreen({
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
-  const [erros, setErros] = useState<{ name?: string; email?: string }>({});
+  // Depois de uma tentativa inválida, cada recado some assim que o campo fica certo.
+  const [conferir, setConferir] = useState(false);
+  const [salvo, setSalvo] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const avisar = useAviso((a) => a.avisar);
   const insets = useSafeAreaInsets();
   const largura = Math.min(useWindowDimensions().width, 480) - MARGEM * 2;
 
+  const erros = conferir ? { name: erroDoNome(name), email: erroDoEmail(email) } : {};
+  const mudou =
+    name.trim() !== (user?.name || "") || email.trim() !== (user?.email || "");
+
+  // Quem já saiu durante o envio não pode ter a tela em que está fechada.
+  useEffect(() => {
+    if (salvo && navigation.isFocused()) navigation.goBack();
+  }, [salvo]);
+
   async function handleSave() {
     if (loading) return;
     setError("");
-    const novos: typeof erros = {};
-    if (!name.trim()) novos.name = "Escreva o seu nome.";
-    if (!emailValido(email)) novos.email = "Escreva um e-mail completo, como nome@exemplo.com.";
-    setErros(novos);
-    if (Object.keys(novos).length) return;
+    const invalido = !!(erroDoNome(name) || erroDoEmail(email));
+    setConferir(invalido);
+    if (invalido) return;
 
     setLoading(true);
     const dados = { name: name.trim(), email: email.trim() };
     try {
       await api.put(`/users/${user.id}`, dados);
-      setUser({ ...user, ...dados });
+      // Se a pessoa saiu da conta durante o envio, ela continua fora.
+      setUser((atual: any) => atual && { ...atual, ...dados });
       avisar("Perfil salvo.");
-      navigation.goBack();
+      setSalvo(true);
     } catch (e) {
-      setError(mensagemDeErro(e, "O perfil não foi salvo. Tente de novo."));
+      const texto = mensagemDeErro(e, "O perfil não foi salvo. Tente de novo.");
+      setError(texto);
+      if (!navigation.isFocused()) avisar(`O perfil não foi salvo. ${texto}`);
       setLoading(false);
     }
   }
@@ -78,6 +91,7 @@ export default function EditProfileScreen({
               value={name}
               onChangeText={setName}
               erro={erros.name}
+              editable={!loading}
               autoComplete="name"
               autoCapitalize="words"
             />
@@ -86,6 +100,7 @@ export default function EditProfileScreen({
               value={email}
               onChangeText={setEmail}
               erro={erros.email}
+              editable={!loading}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
@@ -103,6 +118,7 @@ export default function EditProfileScreen({
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <GuardaSaida mudou={mudou && !salvo} enviando={loading} />
     </View>
   );
 }

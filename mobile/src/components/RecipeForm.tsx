@@ -39,12 +39,26 @@ type Errors = {
   ingredients: { name?: string; quantity?: string }[];
 };
 
+const isBlank = (i: Ingredient) => !i.name.trim() && !i.quantity.trim();
+
+/** O que vai para a API: sem espaço sobrando nem linha em branco. */
+export function cleanRecipe(values: RecipeFields): RecipeFields {
+  return {
+    ...values,
+    title: values.title.trim(),
+    description: values.description.trim(),
+    instructions: values.instructions.trim(),
+    ingredients: values.ingredients
+      .filter((i) => !isBlank(i))
+      .map((i) => ({ name: i.name.trim(), quantity: i.quantity.trim() })),
+  };
+}
+
 /** Linha toda em branco sai; linha pela metade é erro; sobra pelo menos uma. */
 function validate(values: RecipeFields) {
   const errors: Errors = { ingredients: [] };
   if (!values.title.trim()) errors.title = "Dê um nome para a receita.";
 
-  const isBlank = (i: Ingredient) => !i.name.trim() && !i.quantity.trim();
   const allBlank = values.ingredients.every(isBlank);
   values.ingredients.forEach((ing, idx) => {
     if (isBlank(ing) && !(allBlank && idx === 0)) return;
@@ -54,16 +68,7 @@ function validate(values: RecipeFields) {
     if (e.name || e.quantity) errors.ingredients[idx] = e;
   });
 
-  const clean: RecipeFields = {
-    ...values,
-    title: values.title.trim(),
-    description: values.description.trim(),
-    instructions: values.instructions.trim(),
-    ingredients: values.ingredients
-      .filter((i) => !isBlank(i))
-      .map((i) => ({ name: i.name.trim(), quantity: i.quantity.trim() })),
-  };
-  return { errors, clean, ok: !errors.title && !errors.ingredients.some(Boolean) };
+  return { errors, ok: !errors.title && !errors.ingredients.some(Boolean) };
 }
 
 interface Props {
@@ -86,8 +91,13 @@ export default function RecipeForm({
   loading = false,
   submitError,
 }: Props) {
-  const { width } = useWindowDimensions();
-  const narrow = width < 360;
+  const { width, fontScale } = useWindowDimensions();
+  // Lado a lado só quando "2 colheres de sopa" cabe inteiro na quantidade.
+  const narrow = width / fontScale < 480;
+  // Três categorias por linha; menos quando a letra aumentada não deixa "Sobremesa" caber.
+  const inner = width - MARGEM * 2;
+  const columns = Math.max(1, Math.min(3, Math.floor((inner + 8) / (84 * fontScale + 4 + 8))));
+  const categoryWidth = Math.floor((inner - 8 * (columns - 1)) / columns);
   const [errors, setErrors] = useState<Errors>({ ingredients: [] });
   const [invalid, setInvalid] = useState(false);
   const scroll = useRef<ScrollView>(null);
@@ -115,7 +125,7 @@ export default function RecipeForm({
     setErrors(check.errors);
     setInvalid(!check.ok);
     if (check.ok) {
-      onSubmit(check.clean);
+      onSubmit(cleanRecipe(values));
       return;
     }
     scroll.current?.scrollTo({
@@ -136,6 +146,7 @@ export default function RecipeForm({
         <View style={s.body}>
           <Campo
             noPano
+            editable={!loading}
             rotulo="Nome da receita"
             value={values.title}
             onChangeText={(v) => set("title", v)}
@@ -143,6 +154,7 @@ export default function RecipeForm({
           />
           <Campo
             noPano
+            editable={!loading}
             rotulo="Descrição"
             dica="Opcional. Um detalhe que ajude quem vai fazer."
             value={values.description}
@@ -161,8 +173,9 @@ export default function RecipeForm({
                 return (
                   <TouchableOpacity
                     key={c.valor}
-                    style={[s.category, active && s.categoryActive]}
+                    style={[s.category, { width: categoryWidth }, active && s.categoryActive]}
                     onPress={() => set("category", c.valor)}
+                    disabled={loading}
                     activeOpacity={0.8}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
@@ -194,6 +207,7 @@ export default function RecipeForm({
                   <View style={narrow ? undefined : { flex: 5 }}>
                     <Campo
                       noPano
+                      editable={!loading}
                       rotulo="Quantidade"
                       semRotulo={!narrow && idx > 0}
                       nome={`Quantidade do ingrediente ${idx + 1}`}
@@ -208,6 +222,7 @@ export default function RecipeForm({
                   <View style={narrow ? undefined : { flex: 6 }}>
                     <Campo
                       noPano
+                      editable={!loading}
                       rotulo="Ingrediente"
                       semRotulo={!narrow && idx > 0}
                       nome={`Nome do ingrediente ${idx + 1}`}
@@ -222,7 +237,11 @@ export default function RecipeForm({
                 </View>
                 {values.ingredients.length > 1 ? (
                   <TouchableOpacity
-                    style={[s.remove, !narrow && idx > 0 && { marginTop: 2 }]}
+                    disabled={loading}
+                    style={[
+                      s.remove,
+                      { marginTop: !narrow && idx > 0 ? 2 : 6 + 22 * fontScale },
+                    ]}
                     onPress={() =>
                       set("ingredients", values.ingredients.filter((_, i) => i !== idx))
                     }
@@ -236,6 +255,7 @@ export default function RecipeForm({
             ))}
             <TouchableOpacity
               style={s.add}
+              disabled={loading}
               onPress={() =>
                 set("ingredients", [...values.ingredients, { name: "", quantity: "" }])
               }
@@ -249,6 +269,7 @@ export default function RecipeForm({
 
           <Campo
             noPano
+            editable={!loading}
             rotulo="Modo de preparo"
             dica="Escreva um passo por linha: eles aparecem numerados."
             value={values.instructions}
@@ -278,8 +299,6 @@ const s = StyleSheet.create({
   section: { fontFamily: fonte.forte, fontSize: 23, lineHeight: 30, color: cor.linha, marginBottom: 8 },
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   category: {
-    width: "31%",
-    flexGrow: 1,
     alignItems: "center",
     paddingTop: 10,
     paddingBottom: 7,
@@ -303,7 +322,7 @@ const s = StyleSheet.create({
   },
   fields: { flex: 1, flexDirection: "row", gap: 8 },
   short: { fontSize: 17, paddingHorizontal: 10 },
-  remove: { width: 48, height: 48, marginTop: 28, marginRight: -10, alignItems: "center", justifyContent: "center" },
+  remove: { width: 48, height: 48, marginRight: -10, alignItems: "center", justifyContent: "center" },
   add: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   addText: { fontFamily: fonte.forte, fontSize: 18, color: cor.linha },
   error: { fontFamily: fonte.forte, fontSize: 17, lineHeight: 24, color: cor.linha },

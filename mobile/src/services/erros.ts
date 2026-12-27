@@ -3,7 +3,7 @@ import axios from "axios";
 export const SEM_CONEXAO =
   "Não deu para falar com o servidor. Confira a internet e tente de novo.";
 
-/** Sem resposta do servidor: internet caída, servidor fora do ar. */
+/** Sem resposta do servidor: internet caída, servidor fora do ar ou tempo esgotado. */
 export function semResposta(e: unknown) {
   return axios.isAxiosError(e) && !e.response;
 }
@@ -27,6 +27,12 @@ export function mensagemDeErro(e: unknown, padrao: string) {
   return CONHECIDAS.includes(texto) ? `${texto}.` : padrao;
 }
 
-export function emailValido(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+export function erroDoNome(nome: string) {
+  return nome.trim() ? undefined : "Escreva o seu nome.";
+}
+
+export function erroDoEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ? undefined
+    : "Escreva um e-mail completo, como nome@exemplo.com.";
 }

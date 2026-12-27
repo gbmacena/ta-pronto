@@ -26,6 +26,7 @@ export default function Campo({
   direita,
   style,
   multiline,
+  editable = true,
   ...resto
 }: Props) {
   const [foco, setFoco] = useState(false);
@@ -40,6 +41,7 @@ export default function Campo({
           s.caixa,
           noPano && { borderColor: cor.borda },
           !!erro && { borderColor: noPano ? cor.linha : cor.gema },
+          !editable && { opacity: 0.6 },
           foco && { borderColor: noPano ? cor.linha : cor.gema },
         ]}
       >
@@ -48,6 +50,7 @@ export default function Campo({
           accessibilityHint={recado}
           style={[s.input, multiline && s.area, style]}
           multiline={multiline}
+          editable={editable}
           onFocus={() => setFoco(true)}
           onBlur={() => setFoco(false)}
           selectionColor={cor.linha}

@@ -9,6 +9,7 @@ type Props = {
   titulo: string;
   texto: string;
   confirmar: string;
+  cancelar?: string;
   enviando?: string | false;
   erro?: string;
   aoConfirmar: () => void;
@@ -21,13 +22,14 @@ export default function Confirmar({
   titulo,
   texto,
   confirmar,
+  cancelar = "Cancelar",
   enviando,
   erro,
   aoConfirmar,
   aoCancelar,
 }: Props) {
   const largura = Math.min(useWindowDimensions().width - MARGEM * 2, 420);
-  const cancelar = () => {
+  const fechar = () => {
     if (!enviando) aoCancelar();
   };
   return (
@@ -35,7 +37,7 @@ export default function Confirmar({
       visible={visivel}
       transparent
       animationType="fade"
-      onRequestClose={cancelar}
+      onRequestClose={fechar}
       statusBarTranslucent
     >
       <View style={s.fundo}>
@@ -54,8 +56,8 @@ export default function Confirmar({
               <Botao tipo="vinho" onPress={aoConfirmar} enviando={enviando}>
                 {confirmar}
               </Botao>
-              <Botao tipo="contorno" onPress={cancelar} desligado={!!enviando}>
-                Cancelar
+              <Botao tipo="contorno" onPress={fechar} desligado={!!enviando}>
+                {cancelar}
               </Botao>
             </View>
           </View>

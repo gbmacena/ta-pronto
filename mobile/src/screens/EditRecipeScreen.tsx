@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import RecipeForm, { EMPTY_RECIPE } from "../components/RecipeForm";
+import RecipeForm, { EMPTY_RECIPE, cleanRecipe } from "../components/RecipeForm";
 import type { RecipeFields } from "../components/RecipeForm";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
@@ -12,6 +12,7 @@ import type { StackScreenProps } from "../types/navigation";
 import { useAviso } from "../ui/Aviso";
 import Barra from "../ui/Barra";
 import Estado from "../ui/Estado";
+import GuardaSaida from "../ui/GuardaSaida";
 import { MARGEM, cor } from "../ui/tema";
 
 export default function EditRecipeScreen({
@@ -21,25 +22,37 @@ export default function EditRecipeScreen({
   const { id } = route.params;
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
-  const fetchRecipes = useRecipesStore((r) => r.fetchRecipes);
+  const { fetchRecipes, updateRecipe } = useRecipesStore.getState();
   const avisar = useAviso((a) => a.avisar);
 
   const [values, setValues] = useState<RecipeFields>(EMPTY_RECIPE);
+  const [original, setOriginal] = useState<RecipeFields>(EMPTY_RECIPE);
+  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const changed = useMemo(
+    () => JSON.stringify(cleanRecipe(values)) !== JSON.stringify(cleanRecipe(original)),
+    [values, original]
+  );
+
   useEffect(() => {
     fetchRecipe();
   }, []);
+
+  // Quem já saiu durante o envio não pode ter a tela em que está fechada.
+  useEffect(() => {
+    if (saved && navigation.isFocused()) navigation.goBack();
+  }, [saved]);
 
   async function fetchRecipe() {
     setLoading(true);
     setLoadError("");
     try {
       const { data } = await api.get(`/recipes/${id}`);
-      setValues({
+      const recipe: RecipeFields = {
         title: data.title || "",
         description: data.description || "",
         instructions: data.instructions || "",
@@ -50,7 +63,9 @@ export default function EditRecipeScreen({
               quantity: ing.quantity,
             }))
           : EMPTY_RECIPE.ingredients,
-      });
+      };
+      setValues(recipe);
+      setOriginal(recipe);
     } catch (e) {
       setLoadError(mensagemDeErro(e, "Tente de novo daqui a pouco."));
     }
@@ -62,11 +77,15 @@ export default function EditRecipeScreen({
     setSaving(true);
     try {
       await api.put(`/recipes/${id}`, recipe);
-      await fetchRecipes(user.id);
+      const atual = useRecipesStore.getState().recipes.find((r) => r.id === id);
+      if (atual) updateRecipe({ ...atual, ...recipe });
+      fetchRecipes(user.id);
       avisar("Alterações salvas.");
-      navigation.goBack();
+      setSaved(true);
     } catch (e) {
-      setError(mensagemDeErro(e, "As alterações não foram salvas. Tente de novo."));
+      const texto = mensagemDeErro(e, "As alterações não foram salvas. Tente de novo.");
+      setError(texto);
+      if (!navigation.isFocused()) avisar(`A receita não foi salva. ${texto}`);
       setSaving(false);
     }
   }
@@ -104,6 +123,7 @@ export default function EditRecipeScreen({
           submitError={error}
         />
       )}
+      <GuardaSaida mudou={changed && !loading && !saved} enviando={saving} />
     </View>
   );
 }

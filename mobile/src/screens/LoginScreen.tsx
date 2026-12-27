@@ -42,7 +42,7 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
     setEnviando(true);
     try {
       await login(email.trim(), password);
-      navigation.replace("Main");
+      if (navigation.isFocused()) navigation.replace("Main");
     } catch (e) {
       setError(mensagemDeErro(e, "E-mail ou senha inválidos."));
       setEnviando(false);
@@ -88,6 +88,7 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
             rotulo="E-mail"
             value={email}
             onChangeText={setEmail}
+            editable={!enviando}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -96,6 +97,7 @@ export default function LoginScreen({ navigation }: StackScreenProps<"Login">) {
             rotulo="Senha"
             value={password}
             onChangeText={setPassword}
+            editable={!enviando}
             autoComplete="current-password"
             returnKeyType="go"
             onSubmitEditing={handleLogin}
