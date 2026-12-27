@@ -38,6 +38,7 @@ const s = StyleSheet.create({
     backgroundColor: cor.parede,
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 52,
     paddingHorizontal: 8,
     zIndex: 2,
   },
@@ -46,7 +47,8 @@ const s = StyleSheet.create({
     flex: 1,
     fontFamily: fonte.forte,
     fontSize: 23,
-    lineHeight: 52,
+    lineHeight: 30,
+    paddingVertical: 11,
     color: "#fff",
   },
 });

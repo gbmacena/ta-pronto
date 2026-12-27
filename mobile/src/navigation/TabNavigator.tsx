@@ -1,4 +1,5 @@
 import React from "react";
+import { Text, useWindowDimensions } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import RecipesScreen from "../screens/RecipesScreen";
 import FavoritesScreen from "../screens/FavoritesScreen";
@@ -12,6 +13,10 @@ const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  // A letra cresce com a do sistema até "Favoritos" ocupar a largura da aba.
+  const letra = Math.max(13, Math.min(13 * fontScale, (width / 4 - 6) / 4.7));
+  const linha = Math.ceil(letra * 1.3);
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -26,11 +31,20 @@ export default function TabNavigator() {
         },
         tabBarActiveTintColor: cor.gema,
         tabBarInactiveTintColor: "#F6DCE4",
-        tabBarLabelStyle: { fontFamily: fonte.forte, fontSize: 13, lineHeight: 17 },
+        tabBarLabel: ({ color }) => (
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={{ fontFamily: fonte.forte, fontSize: letra, lineHeight: linha, color }}
+          >
+            {route.name === "Criar Receita" ? "Criar" : route.name}
+          </Text>
+        ),
+        tabBarItemStyle: { paddingHorizontal: 0 },
         // A barra não sobe junto com o teclado, para sobrar espaço no formulário.
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
-          height: 64 + insets.bottom,
+          height: 47 + linha + insets.bottom,
           paddingTop: 6,
           paddingBottom: insets.bottom + 6,
           backgroundColor: cor.paredeFunda,
@@ -43,7 +57,6 @@ export default function TabNavigator() {
       <Tab.Screen
         name="Criar Receita"
         component={CreateRecipeScreen}
-        options={{ tabBarLabel: "Criar" }}
       />
       <Tab.Screen name="Perfil" component={ProfileScreen} />
     </Tab.Navigator>
