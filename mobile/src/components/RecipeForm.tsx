@@ -1,195 +1,305 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
-  Text,
-  TextInput,
-  View,
-  TouchableOpacity,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import PrimaryButton from "./PrimaryButton";
+import { Feather } from "@expo/vector-icons";
+import Barrado from "../ui/Barrado";
+import Botao from "../ui/Botao";
+import Campo from "../ui/Campo";
+import PontoCruz from "../ui/PontoCruz";
+import { CATEGORIAS } from "../ui/receita";
+import { MOTIVOS } from "../ui/riscos";
+import { MARGEM, cor, fonte } from "../ui/tema";
 
-const categorias = ["CAFE", "ALMOCO", "JANTA", "SOBREMESA", "BEBIDA", "LANCHE"];
-
-type Ingredient = {
-  name: string;
-  quantity: string;
-};
-
-interface Props {
+export type Ingredient = { name: string; quantity: string };
+export type RecipeFields = {
   title: string;
   description: string;
   instructions: string;
   category: string;
   ingredients: Ingredient[];
-  setTitle: (v: string) => void;
-  setDescription: (v: string) => void;
-  setInstructions: (v: string) => void;
-  setCategory: (v: string) => void;
-  setIngredients: (v: Ingredient[]) => void;
-  onSubmit: () => void;
+};
+
+export const EMPTY_RECIPE: RecipeFields = {
+  title: "",
+  description: "",
+  instructions: "",
+  category: CATEGORIAS[0].valor,
+  ingredients: [{ name: "", quantity: "" }],
+};
+
+type Errors = {
+  title?: string;
+  ingredients: { name?: string; quantity?: string }[];
+};
+
+/** Linha toda em branco sai; linha pela metade é erro; sobra pelo menos uma. */
+function validate(values: RecipeFields) {
+  const errors: Errors = { ingredients: [] };
+  if (!values.title.trim()) errors.title = "Dê um nome para a receita.";
+
+  const isBlank = (i: Ingredient) => !i.name.trim() && !i.quantity.trim();
+  const allBlank = values.ingredients.every(isBlank);
+  values.ingredients.forEach((ing, idx) => {
+    if (isBlank(ing) && !(allBlank && idx === 0)) return;
+    const e: { name?: string; quantity?: string } = {};
+    if (!ing.quantity.trim()) e.quantity = "Quanto vai?";
+    if (!ing.name.trim()) e.name = "Qual ingrediente?";
+    if (e.name || e.quantity) errors.ingredients[idx] = e;
+  });
+
+  const clean: RecipeFields = {
+    ...values,
+    title: values.title.trim(),
+    description: values.description.trim(),
+    instructions: values.instructions.trim(),
+    ingredients: values.ingredients
+      .filter((i) => !isBlank(i))
+      .map((i) => ({ name: i.name.trim(), quantity: i.quantity.trim() })),
+  };
+  return { errors, clean, ok: !errors.title && !errors.ingredients.some(Boolean) };
+}
+
+interface Props {
+  values: RecipeFields;
+  onChange: (values: RecipeFields) => void;
+  onSubmit: (values: RecipeFields) => void;
   submitLabel: string;
+  submittingLabel: string;
   loading?: boolean;
+  /** Erro devolvido pela API, mostrado junto do botão. */
+  submitError?: string;
 }
 
 export default function RecipeForm({
-  title,
-  description,
-  instructions,
-  category,
-  ingredients,
-  setTitle,
-  setDescription,
-  setInstructions,
-  setCategory,
-  setIngredients,
+  values,
+  onChange,
   onSubmit,
   submitLabel,
+  submittingLabel,
   loading = false,
+  submitError,
 }: Props) {
-  function handleIngredientChange(
-    idx: number,
-    field: "name" | "quantity",
-    value: string
-  ) {
-    const newIngredients = [...ingredients];
-    newIngredients[idx][field] = value;
-    setIngredients(newIngredients);
+  const { width } = useWindowDimensions();
+  const narrow = width < 360;
+  const [errors, setErrors] = useState<Errors>({ ingredients: [] });
+  const [invalid, setInvalid] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const ingredientsY = useRef(0);
+
+  function set<K extends keyof RecipeFields>(field: K, value: RecipeFields[K]) {
+    const next = { ...values, [field]: value };
+    onChange(next);
+    if (invalid) {
+      const check = validate(next);
+      setErrors(check.errors);
+      setInvalid(!check.ok);
+    }
   }
 
-  function addIngredient() {
-    setIngredients([...ingredients, { name: "", quantity: "" }]);
+  function changeIngredient(idx: number, field: keyof Ingredient, value: string) {
+    set(
+      "ingredients",
+      values.ingredients.map((ing, i) => (i === idx ? { ...ing, [field]: value } : ing))
+    );
   }
 
-  function removeIngredient(idx: number) {
-    if (ingredients.length === 1) return;
-    setIngredients(ingredients.filter((_, i) => i !== idx));
+  function submit() {
+    const check = validate(values);
+    setErrors(check.errors);
+    setInvalid(!check.ok);
+    if (check.ok) {
+      onSubmit(check.clean);
+      return;
+    }
+    scroll.current?.scrollTo({
+      y: check.errors.title ? 0 : Math.max(0, ingredientsY.current - 12),
+      animated: true,
+    });
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={80}
-    >
+    <KeyboardAvoidingView style={s.screen} behavior="padding">
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ padding: 20 }}
+        ref={scroll}
+        contentContainerStyle={{ paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.label}>Título*</Text>
-        <TextInput
-          style={styles.input}
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Título da receita"
-        />
+        <Barrado largura={width} cor={cor.parede} furo={cor.pano} />
+        <View style={s.body}>
+          <Campo
+            noPano
+            rotulo="Nome da receita"
+            value={values.title}
+            onChangeText={(v) => set("title", v)}
+            erro={errors.title}
+          />
+          <Campo
+            noPano
+            rotulo="Descrição"
+            dica="Opcional. Um detalhe que ajude quem vai fazer."
+            value={values.description}
+            onChangeText={(v) => set("description", v)}
+            multiline
+            style={{ minHeight: 76 }}
+          />
 
-        <Text style={styles.label}>Descrição</Text>
-        <TextInput
-          style={styles.input}
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Descrição"
-        />
+          <View>
+            <Text style={s.section} accessibilityRole="header">
+              Categoria
+            </Text>
+            <View style={s.categories}>
+              {CATEGORIAS.map((c) => {
+                const active = values.category === c.valor;
+                return (
+                  <TouchableOpacity
+                    key={c.valor}
+                    style={[s.category, active && s.categoryActive]}
+                    onPress={() => set("category", c.valor)}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={c.nome}
+                  >
+                    <View style={s.motif}>
+                      <PontoCruz
+                        risco={MOTIVOS[c.valor]}
+                        ponto={2.8}
+                        cor={active ? undefined : "#B79AA4"}
+                      />
+                    </View>
+                    <Text style={[s.categoryText, active && s.categoryTextActive]}>
+                      {c.nome}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
 
-        <Text style={styles.label}>Categoria*</Text>
-        <View style={styles.categoryRow}>
-          {categorias.map((cat) => (
+          <View onLayout={(e) => (ingredientsY.current = e.nativeEvent.layout.y)}>
+            <Text style={s.section} accessibilityRole="header">
+              Ingredientes
+            </Text>
+            {values.ingredients.map((ing, idx) => (
+              <View key={idx} style={s.ingredient}>
+                <View style={[s.fields, narrow && { flexDirection: "column", gap: 10 }]}>
+                  <View style={narrow ? undefined : { flex: 2 }}>
+                    <Campo
+                      noPano
+                      rotulo="Quantidade"
+                      nome={`Quantidade do ingrediente ${idx + 1}`}
+                      placeholder="2 xícaras"
+                      value={ing.quantity}
+                      onChangeText={(v) => changeIngredient(idx, "quantity", v)}
+                      erro={errors.ingredients[idx]?.quantity}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                  <View style={narrow ? undefined : { flex: 3 }}>
+                    <Campo
+                      noPano
+                      rotulo="Ingrediente"
+                      nome={`Nome do ingrediente ${idx + 1}`}
+                      placeholder="farinha"
+                      value={ing.name}
+                      onChangeText={(v) => changeIngredient(idx, "name", v)}
+                      erro={errors.ingredients[idx]?.name}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
+                {values.ingredients.length > 1 ? (
+                  <TouchableOpacity
+                    style={s.remove}
+                    onPress={() =>
+                      set("ingredients", values.ingredients.filter((_, i) => i !== idx))
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Tirar ingrediente ${idx + 1}`}
+                  >
+                    <Feather name="x" size={22} color={cor.linha} />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ))}
             <TouchableOpacity
-              key={cat}
-              style={[
-                styles.categoryBtn,
-                category === cat && styles.categoryBtnActive,
-              ]}
-              onPress={() => setCategory(cat)}
+              style={s.add}
+              onPress={() =>
+                set("ingredients", [...values.ingredients, { name: "", quantity: "" }])
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Mais um ingrediente"
             >
-              <Text
-                style={[
-                  styles.categoryBtnText,
-                  category === cat && styles.categoryBtnTextActive,
-                ]}
-              >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.label}>Ingredientes*</Text>
-        {ingredients.map((ing, idx) => (
-          <View key={idx} style={styles.ingredientRow}>
-            <TextInput
-              style={[styles.input, { flex: 1, marginRight: 8 }]}
-              value={ing.name}
-              onChangeText={(v) => handleIngredientChange(idx, "name", v)}
-              placeholder="Nome"
-            />
-            <TextInput
-              style={[styles.input, { flex: 1, marginRight: 8 }]}
-              value={ing.quantity}
-              onChangeText={(v) => handleIngredientChange(idx, "quantity", v)}
-              placeholder="Quantidade"
-            />
-            <TouchableOpacity onPress={() => removeIngredient(idx)}>
-              <Text style={{ color: "#ef4444", fontSize: 18 }}>🗑️</Text>
+              <Feather name="plus" size={20} color={cor.linha} />
+              <Text style={s.addText}>Mais um ingrediente</Text>
             </TouchableOpacity>
           </View>
-        ))}
-        <TouchableOpacity onPress={addIngredient} style={styles.addBtn}>
-          <Text style={{ color: "#2563eb", fontWeight: "bold" }}>
-            + Ingrediente
-          </Text>
-        </TouchableOpacity>
 
-        <Text style={styles.label}>Modo de Preparo</Text>
-        <TextInput
-          style={[styles.input, { minHeight: 80, textAlignVertical: "top" }]}
-          value={instructions}
-          onChangeText={setInstructions}
-          placeholder="Descreva o modo de preparo"
-          multiline
-        />
+          <Campo
+            noPano
+            rotulo="Modo de preparo"
+            dica="Escreva um passo por linha: eles aparecem numerados."
+            value={values.instructions}
+            onChangeText={(v) => set("instructions", v)}
+            multiline
+          />
 
-        <PrimaryButton onPress={onSubmit} loading={loading}>
-          {submitLabel}
-        </PrimaryButton>
+          {invalid || submitError ? (
+            <Text style={s.error} accessibilityRole="alert">
+              {invalid
+                ? "Falta preencher os campos marcados em vermelho."
+                : submitError}
+            </Text>
+          ) : null}
+          <Botao tipo="vinho" onPress={submit} enviando={loading && submittingLabel}>
+            {submitLabel}
+          </Botao>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { backgroundColor: "#fff", flex: 1 },
-  label: { fontWeight: "bold", marginTop: 16, marginBottom: 6, fontSize: 15 },
-  input: {
-    backgroundColor: "#f3f4f6",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    marginBottom: 8,
-  },
-  categoryRow: { flexDirection: "row", flexWrap: "wrap", marginBottom: 8 },
-  categoryBtn: {
-    backgroundColor: "#e0e7ff",
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    marginBottom: 8,
-  },
-  categoryBtnActive: { backgroundColor: "#2563eb" },
-  categoryBtnText: { color: "#2563eb", fontWeight: "bold" },
-  categoryBtnTextActive: { color: "#fff" },
-  ingredientRow: {
-    flexDirection: "row",
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: cor.pano },
+  body: { paddingHorizontal: MARGEM, paddingTop: 18, gap: 22 },
+  section: { fontFamily: fonte.forte, fontSize: 23, lineHeight: 30, color: cor.linha, marginBottom: 8 },
+  categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  category: {
+    width: "31%",
+    flexGrow: 1,
     alignItems: "center",
-    marginBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 7,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: cor.risco,
   },
-  addBtn: { marginBottom: 12 },
+  categoryActive: { borderStyle: "solid", borderColor: cor.linha },
+  motif: { height: 50, justifyContent: "flex-end", marginBottom: 6 },
+  categoryText: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 21, color: cor.textoSuave },
+  categoryTextActive: { fontFamily: fonte.forte, color: cor.linha },
+  ingredient: {
+    flexDirection: "row",
+    gap: 4,
+    paddingBottom: 14,
+    marginBottom: 12,
+    borderBottomWidth: 2,
+    borderStyle: "dashed",
+    borderColor: cor.risco,
+  },
+  fields: { flex: 1, flexDirection: "row", gap: 10 },
+  remove: { width: 48, height: 48, marginTop: 28, marginRight: -10, alignItems: "center", justifyContent: "center" },
+  add: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
+  addText: { fontFamily: fonte.forte, fontSize: 18, color: cor.linha },
+  error: { fontFamily: fonte.forte, fontSize: 17, lineHeight: 24, color: cor.linha },
 });
