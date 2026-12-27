@@ -1,7 +1,10 @@
 import { MOTIVOS } from "./riscos";
+import { riscoPeloNome } from "./riscosReceita";
+import { semAcento } from "./receita";
 
-// Cada categoria tem um risco; a cor da linha varia para dois panos vizinhos
-// da mesma categoria não ficarem iguais. A escolha sai do id, então não muda.
+// O risco sai do nome da receita ("bolo", "frango") e, sem palavra conhecida, da
+// categoria. Nesse caso a cor da linha varia pelo id, para dois panos da mesma
+// categoria não ficarem iguais.
 const TROCAS: Record<string, string>[] = [
   {},
   { v: "a", r: "c", a: "v", g: "l" },
@@ -22,7 +25,8 @@ const BARRAS: Record<string, string[]> = {
   LANCHE: ["#F0914A", "#F0914A", "#F0914A"],
 };
 
-export function bordado(categoria?: string, id = "") {
+export function bordado(categoria?: string, id = "", titulo = "") {
+  const proprio = riscoPeloNome(semAcento(titulo));
   const chave = categoria && MOTIVOS[categoria] ? categoria : "ALMOCO";
   const troca =
     chave === "LANCHE"
@@ -30,8 +34,8 @@ export function bordado(categoria?: string, id = "") {
       : [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7) %
         TROCAS.length;
   return {
-    risco: MOTIVOS[chave],
-    troca: chave === "SOBREMESA" ? DOCES[troca] : TROCAS[troca],
+    risco: proprio || MOTIVOS[chave],
+    troca: proprio ? undefined : chave === "SOBREMESA" ? DOCES[troca] : TROCAS[troca],
     barra: BARRAS[chave][troca],
   };
 }
