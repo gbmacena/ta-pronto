@@ -1,6 +1,5 @@
 import {
   Controller,
-  Get,
   Post,
   Body,
   Param,
@@ -10,14 +9,13 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { UsersService } from './users.service';
+import { PublicUser, UsersService } from './users.service';
 import {
   CreateUserSchema,
   UpdateUserSchema,
   CreateUserSwaggerDto,
   UpdateUserSwaggerDto,
 } from './users.dto';
-import { User } from '@prisma/client';
 import { ZodError } from 'zod';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -37,32 +35,13 @@ export class UsersController {
     private readonly jwtService: JwtService,
   ) {}
 
-  @Get()
-  @ApiOperation({ summary: 'Listar todos os usuários' })
-  @ApiResponse({
-    status: 200,
-    description: 'Lista de usuários retornada com sucesso.',
-  })
-  async getAll(): Promise<User[]> {
-    return this.usersService.getAll();
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Buscar usuário por ID' })
-  @ApiParam({ name: 'id', type: String })
-  @ApiResponse({ status: 200, description: 'Usuário encontrado.' })
-  @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
-  async getById(@Param('id') id: string): Promise<User> {
-    return this.usersService.getById(id);
-  }
-
   @Post()
   @ApiOperation({ summary: 'Criar novo usuário' })
   @ApiBody({ type: CreateUserSwaggerDto })
   @ApiResponse({ status: 201, description: 'Usuário criado com sucesso.' })
   @ApiResponse({ status: 409, description: 'E-mail já cadastrado.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async create(@Body() body: unknown): Promise<User> {
+  async create(@Body() body: unknown): Promise<PublicUser> {
     try {
       const userData = CreateUserSchema.parse(body);
       return await this.usersService.create(userData);
@@ -86,7 +65,7 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
   @ApiResponse({ status: 409, description: 'E-mail já cadastrado.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async update(@Param('id') id: string, @Body() body: unknown): Promise<User> {
+  async update(@Param('id') id: string, @Body() body: unknown): Promise<PublicUser> {
     try {
       const userData = UpdateUserSchema.parse(body);
       return await this.usersService.update(id, userData);
@@ -108,7 +87,7 @@ export class UsersController {
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({ status: 200, description: 'Usuário deletado com sucesso.' })
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
-  async delete(@Param('id') id: string): Promise<User> {
+  async delete(@Param('id') id: string): Promise<PublicUser> {
     try {
       return await this.usersService.delete(id);
     } catch (e) {
