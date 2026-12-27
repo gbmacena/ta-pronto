@@ -191,10 +191,11 @@ export default function RecipeForm({
             {values.ingredients.map((ing, idx) => (
               <View key={idx} style={s.ingredient}>
                 <View style={[s.fields, narrow && { flexDirection: "column", gap: 10 }]}>
-                  <View style={narrow ? undefined : { flex: 2 }}>
+                  <View style={narrow ? undefined : { flex: 1 }}>
                     <Campo
                       noPano
                       rotulo="Quantidade"
+                      semRotulo={!narrow && idx > 0}
                       nome={`Quantidade do ingrediente ${idx + 1}`}
                       placeholder="2 xícaras"
                       value={ing.quantity}
@@ -203,10 +204,11 @@ export default function RecipeForm({
                       autoCapitalize="none"
                     />
                   </View>
-                  <View style={narrow ? undefined : { flex: 3 }}>
+                  <View style={narrow ? undefined : { flex: 1 }}>
                     <Campo
                       noPano
                       rotulo="Ingrediente"
+                      semRotulo={!narrow && idx > 0}
                       nome={`Nome do ingrediente ${idx + 1}`}
                       placeholder="farinha"
                       value={ing.name}
@@ -218,7 +220,7 @@ export default function RecipeForm({
                 </View>
                 {values.ingredients.length > 1 ? (
                   <TouchableOpacity
-                    style={s.remove}
+                    style={[s.remove, !narrow && idx > 0 && { marginTop: 2 }]}
                     onPress={() =>
                       set("ingredients", values.ingredients.filter((_, i) => i !== idx))
                     }
@@ -255,7 +257,7 @@ export default function RecipeForm({
           {invalid || submitError ? (
             <Text style={s.error} accessibilityRole="alert">
               {invalid
-                ? "Falta preencher os campos marcados em vermelho."
+                ? "Falta preencher. Veja os recados abaixo dos campos."
                 : submitError}
             </Text>
           ) : null}
@@ -291,13 +293,13 @@ const s = StyleSheet.create({
   ingredient: {
     flexDirection: "row",
     gap: 4,
-    paddingBottom: 14,
+    paddingBottom: 12,
     marginBottom: 12,
     borderBottomWidth: 2,
     borderStyle: "dashed",
     borderColor: cor.risco,
   },
-  fields: { flex: 1, flexDirection: "row", gap: 10 },
+  fields: { flex: 1, flexDirection: "row", gap: 8 },
   remove: { width: 48, height: 48, marginTop: 28, marginRight: -10, alignItems: "center", justifyContent: "center" },
   add: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   addText: { fontFamily: fonte.forte, fontSize: 18, color: cor.linha },

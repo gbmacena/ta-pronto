@@ -104,7 +104,9 @@ export default function RecipesScreen() {
           ) : recipes.length === 0 ? (
             <Estado
               titulo="Varal vazio"
-              texto="Ninguém guardou receita ainda. Escreva a primeira em Criar."
+              texto="Ninguém guardou receita ainda."
+              acao="Escrever a primeira"
+              aoAgir={() => navigation.navigate("Criar Receita")}
             />
           ) : (
             <Estado

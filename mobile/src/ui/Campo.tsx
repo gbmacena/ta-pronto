@@ -9,6 +9,8 @@ type Props = React.ComponentProps<typeof TextInput> & {
   nome?: string;
   erro?: string;
   dica?: string;
+  /** Em listas de campos iguais, o rótulo aparece só na primeira linha. */
+  semRotulo?: boolean;
   /** Campo sobre o pano branco: ganha contorno e texto vinho. */
   noPano?: boolean;
   direita?: React.ReactNode;
@@ -19,6 +21,7 @@ export default function Campo({
   nome,
   erro,
   dica,
+  semRotulo,
   noPano,
   direita,
   style,
@@ -29,7 +32,9 @@ export default function Campo({
   const recado = erro || dica;
   return (
     <View>
-      <Text style={[s.rotulo, noPano && { color: cor.linha }]}>{rotulo}</Text>
+      {semRotulo ? null : (
+        <Text style={[s.rotulo, noPano && { color: cor.linha }]}>{rotulo}</Text>
+      )}
       <View
         style={[
           s.caixa,

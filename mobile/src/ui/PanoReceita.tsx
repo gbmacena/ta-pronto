@@ -79,7 +79,7 @@ export function PanoEmBranco({ largura, corda }: { largura: number; corda?: numb
   return (
     <View style={{ width: largura }}>
       {corda ? <View style={[s.corda, { width: corda }]} /> : null}
-      <View style={[s.pano, { height: 150, flex: 0 }]} />
+      <View style={s.emBranco} />
       <Barrado largura={largura} cor={cor.risco} furo={cor.parede} />
       <Pregadores />
     </View>
@@ -95,6 +95,7 @@ const s = StyleSheet.create({
     paddingBottom: 8,
     marginTop: 9,
   },
+  emBranco: { height: 150, backgroundColor: cor.pano, marginTop: 9 },
   corda: { position: "absolute", top: 8, left: -MARGEM, height: 2, backgroundColor: "#fff" },
   risco: { height: 68, alignItems: "center", justifyContent: "flex-end", marginBottom: 10 },
   titulo: { fontFamily: fonte.forte, color: cor.texto },
