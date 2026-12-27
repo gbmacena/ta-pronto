@@ -15,7 +15,7 @@ export default function TabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        headerTitleAlign: "center",
+        headerShown: false,
         tabBarIcon: ({ color, size }) => {
           let iconName: keyof typeof Feather.glyphMap = "home";
           if (route.name === "Receitas") iconName = "book-open";
@@ -27,6 +27,8 @@ export default function TabNavigator() {
         tabBarActiveTintColor: cor.gema,
         tabBarInactiveTintColor: "#F6DCE4",
         tabBarLabelStyle: { fontFamily: fonte.forte, fontSize: 13, lineHeight: 17 },
+        // A barra não sobe junto com o teclado, para sobrar espaço no formulário.
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           height: 64 + insets.bottom,
           paddingTop: 6,
@@ -36,39 +38,14 @@ export default function TabNavigator() {
         },
       })}
     >
-      <Tab.Screen
-        name="Receitas"
-        component={RecipesScreen}
-        options={{
-          title: "Receitas",
-          headerShown: false,
-        }}
-      />
-      <Tab.Screen
-        name="Favoritos"
-        component={FavoritesScreen}
-        options={{
-          title: "Favoritos",
-          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
-        }}
-      />
+      <Tab.Screen name="Receitas" component={RecipesScreen} />
+      <Tab.Screen name="Favoritos" component={FavoritesScreen} />
       <Tab.Screen
         name="Criar Receita"
         component={CreateRecipeScreen}
-        options={{
-          title: "Criar Receita",
-          tabBarLabel: "Criar",
-          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
-        }}
+        options={{ tabBarLabel: "Criar" }}
       />
-      <Tab.Screen
-        name="Perfil"
-        component={ProfileScreen}
-        options={{
-          title: "Perfil",
-          headerTitleStyle: { color: cor.linha, fontFamily: fonte.forte },
-        }}
-      />
+      <Tab.Screen name="Perfil" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
