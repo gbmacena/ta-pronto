@@ -128,8 +128,8 @@ export default function RecipesScreen() {
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.parede },
   marca: { paddingTop: 12, paddingBottom: 12 },
-  categorias: { paddingHorizontal: MARGEM, gap: 20, paddingBottom: 6 },
-  categoria: { minHeight: 48, minWidth: 48, justifyContent: "center" },
+  categorias: { paddingHorizontal: MARGEM - 10, paddingBottom: 6 },
+  categoria: { minHeight: 48, paddingHorizontal: 10, justifyContent: "center" },
   categoriaTexto: { fontFamily: fonte.texto, fontSize: 18, color: "#F6DCE4" },
   categoriaAtiva: { fontFamily: fonte.forte, color: "#fff" },
   pesponto: {
