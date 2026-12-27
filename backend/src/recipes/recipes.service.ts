@@ -9,16 +9,20 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateRecipeDto, UpdateRecipeDto } from './recipes.dto';
 import { Recipe, Favorite } from '@prisma/client';
 
+// Sem ordem pedida, o Postgres joga a receita editada para o fim.
+const BY_CREATION = { createdAt: 'asc' } as const;
+
 @Injectable()
 export class RecipesService {
   constructor(private prisma: PrismaService) {}
 
   async getAll(): Promise<Recipe[]> {
-    return this.prisma.recipe.findMany();
+    return this.prisma.recipe.findMany({ orderBy: BY_CREATION });
   }
 
   async getAllWithFavorites(userId: string) {
     const recipes = await this.prisma.recipe.findMany({
+      orderBy: BY_CREATION,
       include: {
         favorites: { where: { userId }, select: { id: true } },
         ingredients: true,
@@ -151,6 +155,7 @@ export class RecipesService {
   async getFavoritesByUser(userId: string) {
     const favorites = await this.prisma.favorite.findMany({
       where: { userId },
+      orderBy: { recipe: BY_CREATION },
       include: { recipe: { include: { ingredients: true } } },
     });
     return favorites.map((fav) => ({
@@ -162,6 +167,7 @@ export class RecipesService {
   async getByUser(userId: string) {
     return this.prisma.recipe.findMany({
       where: { createdById: userId },
+      orderBy: BY_CREATION,
       include: { ingredients: true, favorites: true },
     });
   }
