@@ -12,6 +12,8 @@ export type Recipe = {
 type RecipesStore = {
   recipes: Recipe[];
   loading: boolean;
+  /** A última busca na API falhou; `recipes` guarda o que já tinha chegado. */
+  falhou: boolean;
   fetchRecipes: (userId?: string) => Promise<void>;
   updateRecipe: (recipe: Recipe) => void;
   setRecipes: (recipes: Recipe[]) => void;
@@ -20,13 +22,14 @@ type RecipesStore = {
 export const useRecipesStore = create<RecipesStore>((set, get) => ({
   recipes: [],
   loading: false,
+  falhou: false,
   async fetchRecipes(userId?: string) {
     set({ loading: true });
     try {
       const res = await api.get("/recipes", { params: { userId } });
-      set({ recipes: res.data });
+      set({ recipes: res.data, falhou: false });
     } catch {
-      set({ recipes: [] });
+      set({ falhou: true });
     }
     set({ loading: false });
   },
@@ -38,6 +41,6 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
     });
   },
   setRecipes(recipes: Recipe[]) {
-    set({ recipes });
+    set({ recipes, falhou: false });
   },
 }));
