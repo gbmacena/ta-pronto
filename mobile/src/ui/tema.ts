@@ -9,6 +9,7 @@ export const cor = {
   gema: "#F7BE3B",
   pregador: "#E0AC6A",
   risco: "#E3C9D1",
+  borda: "#A77C8A",
 };
 
 export const fonte = {
