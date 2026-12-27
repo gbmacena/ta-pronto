@@ -15,23 +15,45 @@ type RecipesStore = {
   /** A última busca na API falhou; `recipes` guarda o que já tinha chegado. */
   falhou: boolean;
   fetchRecipes: (userId?: string) => Promise<void>;
+  /** Receita recém-criada: entra na lista sem esperar a próxima busca. */
+  addRecipe: (recipe: Recipe) => void;
   updateRecipe: (recipe: Recipe) => void;
   setRecipes: (recipes: Recipe[]) => void;
 };
+
+// Criadas aqui e ainda não vistas em uma busca feita depois delas.
+let novas: Recipe[] = [];
+let ultimoPedido = 0;
+let ultimoAplicado = 0;
 
 export const useRecipesStore = create<RecipesStore>((set, get) => ({
   recipes: [],
   loading: false,
   falhou: false,
   async fetchRecipes(userId?: string) {
+    const pedido = ++ultimoPedido;
+    const jaCriadas = novas;
     set({ loading: true });
     try {
       const res = await api.get("/recipes", { params: { userId } });
-      set({ recipes: res.data, falhou: false });
+      // Uma resposta atrasada não passa por cima de outra mais nova.
+      if (pedido > ultimoAplicado) {
+        ultimoAplicado = pedido;
+        novas = novas.filter((n) => !jaCriadas.includes(n));
+        const chegou = new Set(res.data.map((r: Recipe) => r.id));
+        set({
+          recipes: [...res.data, ...novas.filter((n) => !chegou.has(n.id))],
+          falhou: false,
+        });
+      }
     } catch {
       set({ falhou: true });
     }
     set({ loading: false });
+  },
+  addRecipe(recipe: Recipe) {
+    novas = [...novas, recipe];
+    set({ recipes: [...get().recipes.filter((r) => r.id !== recipe.id), recipe] });
   },
   updateRecipe(recipe: Recipe) {
     set({
@@ -41,6 +63,7 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
     });
   },
   setRecipes(recipes: Recipe[]) {
+    novas = [];
     set({ recipes, falhou: false });
   },
 }));
