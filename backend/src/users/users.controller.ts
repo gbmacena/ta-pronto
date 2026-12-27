@@ -15,6 +15,7 @@ import { AuthGuard, UserId } from '../auth/auth.guard';
 import { PublicUser, UsersService } from './users.service';
 import {
   CreateUserSchema,
+  LoginSchema,
   UpdateUserSchema,
   CreateUserSwaggerDto,
   UpdateUserSwaggerDto,
@@ -133,11 +134,12 @@ export class UsersController {
   })
   @ApiResponse({ status: 201, description: 'Login realizado com sucesso.' })
   @ApiResponse({ status: 400, description: 'E-mail ou senha inválidos.' })
-  async login(@Body() body: { email: string; password: string }) {
-    const { email, password } = body;
-    if (!email || !password) {
+  async login(@Body() body: unknown) {
+    const login = LoginSchema.safeParse(body);
+    if (!login.success) {
       throw new BadRequestException('E-mail e senha são obrigatórios');
     }
+    const { email, password } = login.data;
     const user = await this.usersService.findByEmail(email);
     if (!user) {
       throw new BadRequestException('E-mail ou senha inválidos');
