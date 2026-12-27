@@ -56,6 +56,8 @@ export const useRecipesStore = create<RecipesStore>((set, get) => ({
     set({ recipes: [...get().recipes.filter((r) => r.id !== recipe.id), recipe] });
   },
   updateRecipe(recipe: Recipe) {
+    // Trocar a lista por uma cópia igual faria a tela da receita buscar de novo, sem fim.
+    if (!get().recipes.some((r) => r.id === recipe.id)) return;
     set({
       recipes: get().recipes.map((r: Recipe) =>
         r.id === recipe.id ? recipe : r
