@@ -148,7 +148,7 @@ export default function RecipeForm({
             value={values.description}
             onChangeText={(v) => set("description", v)}
             multiline
-            style={{ minHeight: 76 }}
+            style={{ minHeight: 100 }}
           />
 
           <View>
