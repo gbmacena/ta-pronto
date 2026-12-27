@@ -1,0 +1,146 @@
+// Riscos do ponto cruz: cada letra é a cor da linha de um ponto e "." é pano vazio.
+// v vinho, r rosa, g verde, y gema, m marrom, a azul, l laranja, c cru
+export type Risco = string[];
+
+const LETRAS: Record<string, Risco> = {
+  t: [".vv..", ".vv..", ".vv..", "vvvvv", "vvvvv", ".vv..", ".vv..", ".vv..", ".vvvv", "..vvv"],
+  á: ["....gg.", "...gg..", ".......", ".vvvvvv", "vvvvvvv", "vv...vv", "vv...vv", "vv...vv", "vvvvvvv", ".vvvvvv"],
+  p: ["", "", "", "vvvvvv.", "vvvvvvv", "vv...vv", "vv...vv", "vv...vv", "vvvvvvv", "vvvvvv.", "vv.....", "vv.....", "vv....."],
+  r: ["", "", "", "vv.vv", "vvvvv", "vvv..", "vv...", "vv...", "vv...", "vv..."],
+  o: ["", "", "", ".vvvvv.", "vvvvvvv", "vv.y.vv", "vvyyyvv", "vv.y.vv", "vvvvvvv", ".vvvvv."],
+  n: ["", "", "", "vvvvvv.", "vvvvvvv", "vv...vv", "vv...vv", "vv...vv", "vv...vv", "vv...vv"],
+};
+
+export function palavra(texto: string): Risco {
+  const letras = [...texto].map((l) => LETRAS[l]);
+  const altura = Math.max(...letras.map((l) => l.length));
+  return Array.from({ length: altura }, (_, y) =>
+    letras
+      .map((l) => (l[y] || "").padEnd(Math.max(...l.map((s) => s.length)), "."))
+      .join(".")
+  );
+}
+
+export const MOTIVOS: Record<string, Risco> = {
+  CAFE: [
+    "......r...r.......",
+    ".....r...r........",
+    "......r...r.......",
+    ".....r...r........",
+    "..................",
+    ".aaaaaaaaaaaaa....",
+    ".ammmmmmmmmmma....",
+    ".accccccccccca....",
+    ".acccrrcrrcccaaaa.",
+    ".accrrrrrrrcca..a.",
+    ".accrrrrrrrcca..a.",
+    ".acccrrrrrccca..a.",
+    ".accccrrrccccaaaa.",
+    ".acccccrccccca....",
+    "..accccccccca.....",
+    "...aaaaaaaaa......",
+    "aaaaaaaaaaaaaaaaa.",
+    "..aaaaaaaaaaaaa...",
+  ],
+  ALMOCO: [
+    ".........vvv.........",
+    ".........v.v.........",
+    ".....vvvvvvvvvvv.....",
+    "...vvrrrrrrrrrrrvv...",
+    "..vrrrrrrrrrrrrrrrv..",
+    "..vvvvvvvvvvvvvvvvv..",
+    ".....................",
+    ".vvvvvvvvvvvvvvvvvvv.",
+    "vvvrrrrrrrrrrrrrrrvvv",
+    "v.vrrrygrrrrrgyrrrv.v",
+    "vvvrrygygrrrgygyrrvvv",
+    "..vrrrygrrrrrgyrrrv..",
+    "..vrrrrgrrrrrgrrrrv..",
+    "..vrrrrrrrrrrrrrrrv..",
+    "..vrrrrrrrrrrrrrrrv..",
+    "...vvvvvvvvvvvvvvv...",
+  ],
+  JANTA: [
+    ".......l.....l.......",
+    "......l.....l........",
+    ".......l.....l.......",
+    "......l.....l........",
+    ".....................",
+    "ggggggggggggggggggggg",
+    "gyyyylyyyygyyyylyyyyg",
+    "gggggggggggggggggggg.",
+    ".gccccccccccccccccg..",
+    ".gcclcclcclcclcclcg..",
+    "..gllcllcllcllclcg...",
+    "...gccccccccccccg....",
+    "....gggccccccggg.....",
+    ".......gggggg........",
+    ".....gggggggggg......",
+  ],
+  SOBREMESA: [
+    ".........vv..........",
+    "........vvvv.........",
+    ".........vv..........",
+    "......mmmmmmmmm......",
+    "....mmmmmmmmmmmmm....",
+    "...mmmymmmmymmmmmm...",
+    "...myymmmyyymmmyym...",
+    "...yyyyymyyyyymyyy...",
+    "..yyyyyyyyyyyyyyyyy..",
+    "..yylyyyyyyylyyyyyy..",
+    ".yyyyyylyyyyyyyylyyy.",
+    ".yyyyyyyyyyyyyyyyyyy.",
+    "mmmmmmmmmmmmmmmmmmmmm",
+    "..aaaaaaaaaaaaaaaaa..",
+    ".........aaa.........",
+    ".......aaaaaaa.......",
+  ],
+  BEBIDA: [
+    "............rr....",
+    "...........r......",
+    "...........r......",
+    ".ggg......r.......",
+    "gyyyg.....r.......",
+    "gyyyyaaaaaaaaaa...",
+    "gyyygcccccrccca...",
+    ".gggyyyyyryyyya...",
+    "...ayyyyyryyyya...",
+    "...ayygyyryyyya...",
+    "...aygggyyyygya...",
+    "...ayygyyyyggga...",
+    "...ayyyyyyyygya...",
+    "....ayyyyyyyya....",
+    "....ayyyyyyyya....",
+    "....aaaaaaaaaa....",
+  ],
+  LANCHE: [
+    ".......lllllll.......",
+    ".....llycllyclll.....",
+    "...lllllllllllllll...",
+    "..llyclllyclllyclll..",
+    ".lllllllllllllllllll.",
+    ".lllllllllllllllllll.",
+    ".ggg.gggg.gggg.gggg..",
+    "ggggggggggggggggggggg",
+    ".yyyyyyyyyyyyyyyyyyy.",
+    ".mmmmmmmmmmmmmmmmmmm.",
+    ".vvvvvvvyvvvvvyvvvvv.",
+    ".mmmmmmmmmmmmmmmmmmm.",
+    ".lllllllllllllllllll.",
+    "..lllllllllllllllll..",
+  ],
+};
+
+export const FLOR: Risco = [
+  "..rr.rr....",
+  ".rrrrrrr...",
+  ".rrryrrr...",
+  "..ryyyr....",
+  ".rrryrrr...",
+  ".rrrrrrr...",
+  "..rrgrr..g.",
+  "....g...gg.",
+  ".gg.g.ggg..",
+  "..ggggg....",
+  "....g......",
+];

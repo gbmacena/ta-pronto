@@ -1,32 +1,33 @@
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  ActivityIndicator,
-  StyleSheet,
-} from "react-native";
-import api from "../services/api";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import React, { useCallback, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import api from "../services/api";
+import { SEM_CONEXAO } from "../services/erros";
 import type { RootStackParamList } from "../types/navigation";
 import { useAuth } from "../context/AuthContext";
-import RecipeCard from "../components/RecipeCard";
-import { Feather } from "@expo/vector-icons";
-import SearchInput from "../components/SearchInput";
+import type { Recipe } from "../store/recipesStore";
+import Busca from "../ui/Busca";
+import Estado from "../ui/Estado";
+import Varal from "../ui/Varal";
+import { filtrar } from "../ui/receita";
+import { cor, fonte } from "../ui/tema";
 
 export default function FavoritesScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const userId = user?.id;
-  const [favorites, setFavorites] = useState<any[]>([]);
-  const [filtered, setFiltered] = useState<any[]>([]);
+  const insets = useSafeAreaInsets();
+  const [favorites, setFavorites] = useState<Recipe[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       fetchFavorites();
     }, [userId])
   );
@@ -38,68 +39,65 @@ export default function FavoritesScreen() {
         params: { userId, onlyFavorites: true },
       });
       setFavorites(res.data);
-      setFiltered(res.data);
-    } catch (e) {
+      setFalhou(false);
+    } catch {
       setFavorites([]);
-      setFiltered([]);
+      setFalhou(true);
     }
     setLoading(false);
   }
 
-  function handleSearch(text: string) {
-    setSearch(text);
-    if (!text) {
-      setFiltered(favorites);
-      return;
-    }
-    const lower = text.toLowerCase();
-    setFiltered(
-      favorites.filter(
-        (r: any) =>
-          r.title.toLowerCase().includes(lower) ||
-          (r.category && r.category.toLowerCase().includes(lower))
-      )
-    );
-  }
+  const visiveis = useMemo(
+    () => filtrar(favorites, search, null),
+    [favorites, search]
+  );
 
-  function renderRecipe({ item }: { item: any }) {
-    return (
-      <RecipeCard
-        recipe={item}
-        onPress={() => navigation.navigate("DetalheReceita", { id: item.id })}
-      />
-    );
-  }
+  const topo = (
+    <View style={s.topo}>
+      <Text style={s.titulo} accessibilityRole="header">
+        Favoritos
+      </Text>
+      <Busca valor={search} aoMudar={setSearch} />
+    </View>
+  );
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f3f4f6", padding: 16 }}>
-      <SearchInput
-        value={search}
-        onChangeText={handleSearch}
-        placeholder="Buscar por nome ou categoria..."
+    <View style={[s.tela, { paddingTop: insets.top }]}>
+      <StatusBar style="light" />
+      <Varal
+        receitas={visiveis}
+        topo={topo}
+        carregando={loading && favorites.length === 0}
+        aoAbrir={(id) => navigation.navigate("DetalheReceita", { id })}
+        vazio={
+          falhou ? (
+            <Estado
+              titulo="Os favoritos não carregaram"
+              texto={SEM_CONEXAO}
+              acao="Tentar de novo"
+              aoAgir={fetchFavorites}
+            />
+          ) : favorites.length === 0 ? (
+            <Estado
+              titulo="Nenhum favorito ainda"
+              texto="Abra uma receita e toque no coração para guardar aqui."
+            />
+          ) : (
+            <Estado
+              titulo="Nenhum favorito encontrado"
+              texto="Confira a palavra buscada."
+              acao="Ver todos"
+              aoAgir={() => setSearch("")}
+            />
+          )
+        }
       />
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#2563eb"
-          style={{ marginTop: 40 }}
-        />
-      ) : filtered.length === 0 ? (
-        <View style={{ alignItems: "center", marginTop: 40 }}>
-          <Feather name="frown" size={40} color="#2563eb" />
-          <Text style={{ color: "#888", marginTop: 10 }}>
-            Nenhuma receita favoritada.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRecipe}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cor.parede },
+  topo: { paddingTop: 10, paddingBottom: 20, gap: 12 },
+  titulo: { fontFamily: fonte.forte, fontSize: 32, lineHeight: 40, color: "#fff" },
+});

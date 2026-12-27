@@ -1,136 +1,150 @@
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import React, { useCallback, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../types/navigation";
 import { useAuth } from "../context/AuthContext";
-import RecipeCard from "../components/RecipeCard";
-import SearchInput from "../components/SearchInput";
+import { SEM_CONEXAO } from "../services/erros";
 import { useRecipesStore } from "../store/recipesStore";
-import type { Recipe } from "../store/recipesStore";
+import Busca from "../ui/Busca";
+import Estado from "../ui/Estado";
+import Logo from "../ui/Logo";
+import Varal from "../ui/Varal";
+import { CATEGORIAS, filtrar } from "../ui/receita";
+import { MARGEM, cor, fonte } from "../ui/tema";
 
 export default function RecipesScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const userId = user?.id;
+  const insets = useSafeAreaInsets();
 
-  const { recipes, loading, fetchRecipes } = useRecipesStore();
+  const { recipes, loading, falhou, fetchRecipes } = useRecipesStore();
   const [search, setSearch] = useState("");
-  const [filtered, setFiltered] = useState<Recipe[]>([]);
+  const [categoria, setCategoria] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchRecipes(userId);
-  }, [userId]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchRecipes(userId);
+    }, [userId])
+  );
 
-  useEffect(() => {
-    setFiltered(
-      !search
-        ? recipes
-        : recipes.filter(
-            (r) =>
-              r.title.toLowerCase().includes(search.toLowerCase()) ||
-              (r.category &&
-                r.category.toLowerCase().includes(search.toLowerCase()))
-          )
-    );
-  }, [search, recipes]);
+  const visiveis = useMemo(
+    () => filtrar(recipes, search, categoria),
+    [recipes, search, categoria]
+  );
 
-  function handleSearch(text: string) {
-    setSearch(text);
-  }
-
-  function renderRecipe({ item }: { item: Recipe }) {
-    return (
-      <RecipeCard
-        recipe={item}
-        onPress={() => navigation.navigate("DetalheReceita", { id: item.id })}
-      />
-    );
-  }
+  const topo = (
+    <View>
+      <View style={s.marca}>
+        <Logo ponto={3} cor="#fff" emLinha />
+      </View>
+      <Busca valor={search} aoMudar={setSearch} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ marginHorizontal: -MARGEM }}
+        contentContainerStyle={s.categorias}
+      >
+        {[{ valor: null, nome: "Todas" }, ...CATEGORIAS].map((c) => {
+          const ativa = categoria === c.valor;
+          return (
+            <TouchableOpacity
+              key={c.nome}
+              onPress={() => setCategoria(c.valor)}
+              style={s.categoria}
+              accessibilityRole="button"
+              accessibilityState={{ selected: ativa }}
+            >
+              <Text style={[s.categoriaTexto, ativa && s.categoriaAtiva]}>
+                {c.nome}
+              </Text>
+              <View style={[s.pesponto, ativa && { borderColor: cor.gema }]} />
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {falhou && recipes.length > 0 ? (
+        <View style={s.desatualizada} accessibilityRole="alert">
+          <Text style={s.desatualizadaTexto}>
+            Sem conexão. Estas são as receitas já carregadas.
+          </Text>
+          <TouchableOpacity
+            style={s.denovo}
+            onPress={() => fetchRecipes(userId)}
+            accessibilityRole="button"
+          >
+            <Text style={s.denovoTexto}>Tentar de novo</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      <SearchInput
-        value={search}
-        onChangeText={handleSearch}
-        placeholder="Buscar por nome ou categoria..."
+    <View style={[s.tela, { paddingTop: insets.top }]}>
+      <StatusBar style="light" />
+      <Varal
+        receitas={visiveis}
+        topo={topo}
+        carregando={loading && recipes.length === 0}
+        aoAbrir={(id) => navigation.navigate("DetalheReceita", { id })}
+        vazio={
+          falhou && recipes.length === 0 ? (
+            <Estado
+              titulo="As receitas não carregaram"
+              texto={SEM_CONEXAO}
+              acao="Tentar de novo"
+              aoAgir={() => fetchRecipes(userId)}
+            />
+          ) : recipes.length === 0 ? (
+            <Estado
+              titulo="Varal vazio"
+              texto="Ninguém guardou receita ainda."
+              acao="Escrever a primeira"
+              aoAgir={() => navigation.navigate("Criar Receita")}
+            />
+          ) : (
+            <Estado
+              titulo="Nenhuma receita encontrada"
+              texto="Confira a palavra buscada ou a categoria escolhida."
+              acao="Ver todas"
+              aoAgir={() => {
+                setSearch("");
+                setCategoria(null);
+              }}
+            />
+          )
+        }
       />
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#2563eb"
-          style={{ marginTop: 40 }}
-        />
-      ) : filtered.length === 0 ? (
-        <View style={{ alignItems: "center", marginTop: 40 }}>
-          <Feather name="frown" size={40} color="#2563eb" />
-          <Text style={{ color: "#888", marginTop: 10 }}>
-            Nenhuma receita encontrada.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRecipe}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f3f4f6",
-    padding: 16,
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cor.parede },
+  marca: { paddingTop: 12, paddingBottom: 12 },
+  categorias: { paddingHorizontal: MARGEM - 12, paddingBottom: 6 },
+  categoria: { minHeight: 48, paddingHorizontal: 12, justifyContent: "center" },
+  categoriaTexto: { fontFamily: fonte.texto, fontSize: 18, color: "#F6DCE4" },
+  categoriaAtiva: { fontFamily: fonte.forte, color: "#fff" },
+  pesponto: {
+    borderTopWidth: 3,
+    borderStyle: "dashed",
+    borderColor: "transparent",
+    marginTop: 3,
   },
-  search: {
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    marginBottom: 16,
-  },
-  recipeCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 18,
-    marginBottom: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  recipeTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#2563eb",
-    marginBottom: 4,
-  },
-  recipeCategory: {
-    fontSize: 13,
-    color: "#2563eb",
-    marginBottom: 6,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  recipeDesc: {
-    fontSize: 15,
-    color: "#444",
+  desatualizada: { backgroundColor: cor.gema, borderRadius: 4, paddingHorizontal: 14, paddingTop: 10, marginBottom: 14 },
+  desatualizadaTexto: { fontFamily: fonte.texto, fontSize: 17, lineHeight: 23, color: cor.texto },
+  denovo: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
+  denovoTexto: {
+    fontFamily: fonte.forte,
+    fontSize: 17,
+    color: cor.texto,
+    textDecorationLine: "underline",
   },
 });

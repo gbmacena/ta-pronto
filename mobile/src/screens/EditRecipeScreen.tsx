@@ -1,104 +1,134 @@
-import React, { useEffect, useState } from "react";
-import { View, Alert, ActivityIndicator } from "react-native";
-import api from "../services/api";
+import React, { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import RecipeForm, { EMPTY_RECIPE, cleanRecipe } from "../components/RecipeForm";
+import type { RecipeFields } from "../components/RecipeForm";
 import { useAuth } from "../context/AuthContext";
-import RecipeForm from "../components/RecipeForm";
+import api from "../services/api";
+import { mensagemDeErro } from "../services/erros";
+import { useRecipesStore } from "../store/recipesStore";
+import type { StackScreenProps } from "../types/navigation";
+import { useAviso } from "../ui/Aviso";
+import Barra from "../ui/Barra";
+import Estado from "../ui/Estado";
+import GuardaSaida from "../ui/GuardaSaida";
+import { MARGEM, cor } from "../ui/tema";
 
-const categorias = ["CAFE", "ALMOCO", "JANTA", "SOBREMESA", "BEBIDA", "LANCHE"];
-
-export default function EditRecipeScreen({ route, navigation }: any) {
+export default function EditRecipeScreen({
+  route,
+  navigation,
+}: StackScreenProps<"EditarReceita">) {
   const { id } = route.params;
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { fetchRecipes, updateRecipe } = useRecipesStore.getState();
+  const avisar = useAviso((a) => a.avisar);
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [category, setCategory] = useState(categorias[0]);
-  const [ingredients, setIngredients] = useState([{ name: "", quantity: "" }]);
+  const [values, setValues] = useState<RecipeFields>(EMPTY_RECIPE);
+  const [original, setOriginal] = useState<RecipeFields>(EMPTY_RECIPE);
+  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const changed = useMemo(
+    () => JSON.stringify(cleanRecipe(values)) !== JSON.stringify(cleanRecipe(original)),
+    [values, original]
+  );
 
   useEffect(() => {
     fetchRecipe();
   }, []);
 
+  // Quem já saiu durante o envio não pode ter a tela em que está fechada.
+  useEffect(() => {
+    if (saved && navigation.isFocused()) navigation.goBack();
+  }, [saved]);
+
   async function fetchRecipe() {
     setLoading(true);
+    setLoadError("");
     try {
-      const res = await api.get(`/recipes/${id}`);
-      setTitle(res.data.title || "");
-      setDescription(res.data.description || "");
-      setInstructions(res.data.instructions || "");
-      setCategory(res.data.category || categorias[0]);
-      setIngredients(
-        res.data.ingredients && res.data.ingredients.length > 0
-          ? res.data.ingredients.map((ing: any) => ({
+      const { data } = await api.get(`/recipes/${id}`);
+      const recipe: RecipeFields = {
+        title: data.title || "",
+        description: data.description || "",
+        instructions: data.instructions || "",
+        category: data.category || EMPTY_RECIPE.category,
+        ingredients: data.ingredients?.length
+          ? data.ingredients.map((ing: any) => ({
               name: ing.name,
               quantity: ing.quantity,
             }))
-          : [{ name: "", quantity: "" }]
-      );
-    } catch {
-      Alert.alert("Erro", "Erro ao carregar receita");
-      navigation.goBack();
+          : EMPTY_RECIPE.ingredients,
+      };
+      setValues(recipe);
+      setOriginal(recipe);
+    } catch (e) {
+      setLoadError(mensagemDeErro(e, "Tente de novo daqui a pouco."));
     }
     setLoading(false);
   }
 
-  async function handleSave() {
-    if (
-      !title ||
-      !category ||
-      !ingredients[0].name ||
-      !ingredients[0].quantity
-    ) {
-      Alert.alert("Erro", "Preencha todos os campos obrigatórios!");
-      return;
-    }
+  async function handleSave(recipe: RecipeFields) {
+    setError("");
     setSaving(true);
     try {
-      await api.put(`/recipes/${id}`, {
-        title,
-        description,
-        instructions,
-        category,
-        ingredients,
-      });
-      Alert.alert("Sucesso", "Receita atualizada com sucesso!");
-      navigation.goBack();
-    } catch (e: any) {
-      Alert.alert(
-        "Erro",
-        "Erro ao atualizar receita",
-        e?.response?.data?.message || ""
-      );
+      await api.put(`/recipes/${id}`, recipe);
+      const atual = useRecipesStore.getState().recipes.find((r) => r.id === id);
+      if (atual) updateRecipe({ ...atual, ...recipe });
+      fetchRecipes(user.id);
+      avisar("Alterações salvas.");
+      setSaved(true);
+    } catch (e) {
+      const texto = mensagemDeErro(e, "As alterações não foram salvas. Tente de novo.");
+      setError(texto);
+      if (!navigation.isFocused()) avisar(`A receita não foi salva. ${texto}`);
+      setSaving(false);
     }
-    setSaving(false);
-  }
-
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#2563eb" />
-      </View>
-    );
   }
 
   return (
-    <RecipeForm
-      title={title}
-      setTitle={setTitle}
-      description={description}
-      setDescription={setDescription}
-      instructions={instructions}
-      setInstructions={setInstructions}
-      category={category}
-      setCategory={setCategory}
-      ingredients={ingredients}
-      setIngredients={setIngredients}
-      onSubmit={handleSave}
-      submitLabel="Salvar"
-      loading={saving}
-    />
+    <View style={[s.tela, { paddingBottom: insets.bottom }]}>
+      <StatusBar style="light" />
+      <Barra titulo="Editar receita" aoVoltar={() => navigation.goBack()} />
+      {loading || loadError ? (
+        <View style={s.centro}>
+          {loading ? (
+            <ActivityIndicator
+              size="large"
+              color={cor.linha}
+              accessibilityLabel="Carregando receita"
+            />
+          ) : (
+            <Estado
+              noPano
+              titulo="A receita não carregou"
+              texto={loadError}
+              acao="Tentar de novo"
+              aoAgir={fetchRecipe}
+            />
+          )}
+        </View>
+      ) : (
+        <RecipeForm
+          values={values}
+          onChange={setValues}
+          onSubmit={handleSave}
+          submitLabel="Salvar alterações"
+          submittingLabel="Salvando"
+          loading={saving}
+          submitError={error}
+        />
+      )}
+      <GuardaSaida mudou={changed && !loading && !saved} enviando={saving} />
+    </View>
   );
 }
+
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cor.pano },
+  centro: { flex: 1, justifyContent: "center", paddingHorizontal: MARGEM },
+});
