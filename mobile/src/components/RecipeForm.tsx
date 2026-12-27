@@ -191,26 +191,28 @@ export default function RecipeForm({
             {values.ingredients.map((ing, idx) => (
               <View key={idx} style={s.ingredient}>
                 <View style={[s.fields, narrow && { flexDirection: "column", gap: 10 }]}>
-                  <View style={narrow ? undefined : { flex: 1 }}>
+                  <View style={narrow ? undefined : { flex: 5 }}>
                     <Campo
                       noPano
                       rotulo="Quantidade"
                       semRotulo={!narrow && idx > 0}
                       nome={`Quantidade do ingrediente ${idx + 1}`}
                       placeholder="2 xícaras"
+                      style={s.short}
                       value={ing.quantity}
                       onChangeText={(v) => changeIngredient(idx, "quantity", v)}
                       erro={errors.ingredients[idx]?.quantity}
                       autoCapitalize="none"
                     />
                   </View>
-                  <View style={narrow ? undefined : { flex: 1 }}>
+                  <View style={narrow ? undefined : { flex: 6 }}>
                     <Campo
                       noPano
                       rotulo="Ingrediente"
                       semRotulo={!narrow && idx > 0}
                       nome={`Nome do ingrediente ${idx + 1}`}
                       placeholder="farinha"
+                      style={s.short}
                       value={ing.name}
                       onChangeText={(v) => changeIngredient(idx, "name", v)}
                       erro={errors.ingredients[idx]?.name}
@@ -288,7 +290,7 @@ const s = StyleSheet.create({
   },
   categoryActive: { borderStyle: "solid", borderColor: cor.linha },
   motif: { height: 50, justifyContent: "flex-end", marginBottom: 6 },
-  categoryText: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 21, color: cor.textoSuave },
+  categoryText: { fontFamily: fonte.texto, fontSize: 15, lineHeight: 21, color: cor.textoSuave },
   categoryTextActive: { fontFamily: fonte.forte, color: cor.linha },
   ingredient: {
     flexDirection: "row",
@@ -300,6 +302,7 @@ const s = StyleSheet.create({
     borderColor: cor.risco,
   },
   fields: { flex: 1, flexDirection: "row", gap: 8 },
+  short: { fontSize: 17, paddingHorizontal: 10 },
   remove: { width: 48, height: 48, marginTop: 28, marginRight: -10, alignItems: "center", justifyContent: "center" },
   add: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   addText: { fontFamily: fonte.forte, fontSize: 18, color: cor.linha },
