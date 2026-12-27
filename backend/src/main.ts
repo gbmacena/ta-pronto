@@ -10,6 +10,7 @@ async function bootstrap() {
     .setDescription('Documentação da API de usuários')
     .setVersion('1.0')
     .addTag('users')
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);

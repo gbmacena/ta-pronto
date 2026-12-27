@@ -1,3 +1,4 @@
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RecipesController } from './recipes.controller';
 import { RecipesService } from './recipes.service';
@@ -17,6 +18,7 @@ describe('RecipesController', () => {
             getFavoritesByUser: jest.fn().mockResolvedValue([]),
           },
         },
+        { provide: JwtService, useValue: {} },
       ],
     }).compile();
 
@@ -28,7 +30,7 @@ describe('RecipesController', () => {
   });
 
   it('should return an array from getAll', async () => {
-    const result = await controller.getAll();
+    const result = await controller.getAll('1');
     expect(Array.isArray(result)).toBe(true);
   });
 });

@@ -4,7 +4,6 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecipeForm, { EMPTY_RECIPE, cleanRecipe } from "../components/RecipeForm";
 import type { RecipeFields } from "../components/RecipeForm";
-import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 import { mensagemDeErro } from "../services/erros";
 import { useRecipesStore } from "../store/recipesStore";
@@ -20,7 +19,6 @@ export default function EditRecipeScreen({
   navigation,
 }: StackScreenProps<"EditarReceita">) {
   const { id } = route.params;
-  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const { fetchRecipes, updateRecipe } = useRecipesStore.getState();
   const avisar = useAviso((a) => a.avisar);
@@ -79,7 +77,7 @@ export default function EditRecipeScreen({
       await api.put(`/recipes/${id}`, recipe);
       const atual = useRecipesStore.getState().recipes.find((r) => r.id === id);
       if (atual) updateRecipe({ ...atual, ...recipe });
-      fetchRecipes(user.id);
+      fetchRecipes();
       avisar("Alterações salvas.");
       setSaved(true);
     } catch (e) {

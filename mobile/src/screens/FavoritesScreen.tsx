@@ -8,6 +8,7 @@ import api from "../services/api";
 import { SEM_CONEXAO } from "../services/erros";
 import type { RootStackParamList } from "../types/navigation";
 import { useAuth } from "../context/AuthContext";
+import { useRecipesStore } from "../store/recipesStore";
 import type { Recipe } from "../store/recipesStore";
 import Busca from "../ui/Busca";
 import Estado from "../ui/Estado";
@@ -21,14 +22,19 @@ export default function FavoritesScreen() {
   const { user } = useAuth();
   const userId = user?.id;
   const insets = useSafeAreaInsets();
-  const [favorites, setFavorites] = useState<Recipe[]>([]);
+  const excluidas = useRecipesStore((r) => r.excluidas);
+  const [carregadas, setCarregadas] = useState<Recipe[]>([]);
+  const favorites = useMemo(
+    () => carregadas.filter((r) => !excluidas.includes(r.id)),
+    [carregadas, excluidas]
+  );
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [falhou, setFalhou] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      fetchFavorites();
+      if (userId) fetchFavorites();
     }, [userId])
   );
 
@@ -36,12 +42,12 @@ export default function FavoritesScreen() {
     setLoading(true);
     try {
       const res = await api.get("/recipes", {
-        params: { userId, onlyFavorites: true },
+        params: { onlyFavorites: true },
       });
-      setFavorites(res.data);
+      setCarregadas(res.data);
       setFalhou(false);
     } catch {
-      setFavorites([]);
+      setCarregadas([]);
       setFalhou(true);
     }
     setLoading(false);

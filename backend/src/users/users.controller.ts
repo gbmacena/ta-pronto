@@ -1,6 +1,5 @@
 import {
   Controller,
-  Get,
   Post,
   Body,
   Param,
@@ -8,16 +7,19 @@ import {
   Delete,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
-import { UsersService } from './users.service';
+import { AuthGuard, UserId } from '../auth/auth.guard';
+import { PublicUser, UsersService } from './users.service';
 import {
   CreateUserSchema,
+  LoginSchema,
   UpdateUserSchema,
   CreateUserSwaggerDto,
   UpdateUserSwaggerDto,
 } from './users.dto';
-import { User } from '@prisma/client';
 import { ZodError } from 'zod';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -27,6 +29,7 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 @ApiTags('users')
@@ -37,32 +40,13 @@ export class UsersController {
     private readonly jwtService: JwtService,
   ) {}
 
-  @Get()
-  @ApiOperation({ summary: 'Listar todos os usuários' })
-  @ApiResponse({
-    status: 200,
-    description: 'Lista de usuários retornada com sucesso.',
-  })
-  async getAll(): Promise<User[]> {
-    return this.usersService.getAll();
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Buscar usuário por ID' })
-  @ApiParam({ name: 'id', type: String })
-  @ApiResponse({ status: 200, description: 'Usuário encontrado.' })
-  @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
-  async getById(@Param('id') id: string): Promise<User> {
-    return this.usersService.getById(id);
-  }
-
   @Post()
   @ApiOperation({ summary: 'Criar novo usuário' })
   @ApiBody({ type: CreateUserSwaggerDto })
   @ApiResponse({ status: 201, description: 'Usuário criado com sucesso.' })
   @ApiResponse({ status: 409, description: 'E-mail já cadastrado.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async create(@Body() body: unknown): Promise<User> {
+  async create(@Body() body: unknown): Promise<PublicUser> {
     try {
       const userData = CreateUserSchema.parse(body);
       return await this.usersService.create(userData);
@@ -79,14 +63,24 @@ export class UsersController {
   }
 
   @Put(':id')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Atualizar usuário' })
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateUserSwaggerDto })
   @ApiResponse({ status: 200, description: 'Usuário atualizado com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A conta é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
   @ApiResponse({ status: 409, description: 'E-mail já cadastrado.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos.' })
-  async update(@Param('id') id: string, @Body() body: unknown): Promise<User> {
+  async update(
+    @Param('id') id: string,
+    @UserId() userId: string,
+    @Body() body: unknown,
+  ): Promise<PublicUser> {
+    if (id !== userId) {
+      throw new ForbiddenException('Esta conta é de outra pessoa');
+    }
     try {
       const userData = UpdateUserSchema.parse(body);
       return await this.usersService.update(id, userData);
@@ -104,11 +98,20 @@ export class UsersController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Deletar usuário' })
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({ status: 200, description: 'Usuário deletado com sucesso.' })
+  @ApiResponse({ status: 403, description: 'A conta é de outra pessoa.' })
   @ApiResponse({ status: 404, description: 'Usuário não encontrado.' })
-  async delete(@Param('id') id: string): Promise<User> {
+  async delete(
+    @Param('id') id: string,
+    @UserId() userId: string,
+  ): Promise<PublicUser> {
+    if (id !== userId) {
+      throw new ForbiddenException('Esta conta é de outra pessoa');
+    }
     try {
       return await this.usersService.delete(id);
     } catch (e) {
@@ -131,11 +134,12 @@ export class UsersController {
   })
   @ApiResponse({ status: 201, description: 'Login realizado com sucesso.' })
   @ApiResponse({ status: 400, description: 'E-mail ou senha inválidos.' })
-  async login(@Body() body: { email: string; password: string }) {
-    const { email, password } = body;
-    if (!email || !password) {
+  async login(@Body() body: unknown) {
+    const login = LoginSchema.safeParse(body);
+    if (!login.success) {
       throw new BadRequestException('E-mail e senha são obrigatórios');
     }
+    const { email, password } = login.data;
     const user = await this.usersService.findByEmail(email);
     if (!user) {
       throw new BadRequestException('E-mail ou senha inválidos');

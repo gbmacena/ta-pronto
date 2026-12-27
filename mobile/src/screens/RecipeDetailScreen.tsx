@@ -57,7 +57,7 @@ export default function RecipeDetailScreen({
   async function fetchRecipe() {
     setLoading(true);
     try {
-      const res = await api.get(`/recipes/${id}`, { params: { userId } });
+      const res = await api.get(`/recipes/${id}`);
       setRecipe(res.data);
       updateRecipe(res.data);
     } catch (e) {
@@ -76,10 +76,10 @@ export default function RecipeDetailScreen({
     try {
       let updatedRecipe;
       if (userLiked) {
-        await api.delete(`/recipes/${recipeId}/favorite`, { data: { userId } });
+        await api.delete(`/recipes/${recipeId}/favorite`);
         updatedRecipe = { ...recipe, userLiked: false };
       } else {
-        await api.post(`/recipes/${recipeId}/favorite`, { userId });
+        await api.post(`/recipes/${recipeId}/favorite`);
         updatedRecipe = { ...recipe, userLiked: true };
       }
       setRecipe(updatedRecipe);

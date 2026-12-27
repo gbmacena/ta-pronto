@@ -13,12 +13,6 @@ describe('UsersController', () => {
         {
           provide: UsersService,
           useValue: {
-            getAll: jest.fn().mockResolvedValue([]),
-            getById: jest.fn().mockResolvedValue({
-              id: '1',
-              name: 'Test',
-              email: 'test@test.com',
-            }),
             create: jest.fn().mockResolvedValue({
               id: '1',
               name: 'Test',
@@ -38,17 +32,6 @@ describe('UsersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
-  });
-
-  it('should return an array from getAll', async () => {
-    const result = await controller.getAll();
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('should return a user from getById', async () => {
-    const result = await controller.getById('1');
-    expect(result).toHaveProperty('id', '1');
-    expect(result).toHaveProperty('name', 'Test');
   });
 
   it('should create a user', async () => {

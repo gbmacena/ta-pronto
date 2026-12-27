@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import type { NavigationAction } from "@react-navigation/native";
+import { useAuth } from "../context/AuthContext";
 import Confirmar from "./Confirmar";
 
 type Props = {
@@ -10,7 +11,9 @@ type Props = {
 };
 
 /** Pergunta antes de fechar a tela: vale para a seta, o Voltar do Android e o gesto do iOS. */
-export default function GuardaSaida({ mudou, enviando }: Props) {
+export default function GuardaSaida({ mudou: alterada, enviando }: Props) {
+  // Sem sessão não há o que salvar: a volta para a entrada não pode ser barrada.
+  const mudou = !!useAuth().token && alterada;
   const navigation = useNavigation();
   const [saida, setSaida] = useState<NavigationAction | null>(null);
   usePreventRemove(mudou, ({ data }) => setSaida(data.action));

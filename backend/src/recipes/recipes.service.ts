@@ -3,35 +3,35 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRecipeDto, UpdateRecipeDto } from './recipes.dto';
 import { Recipe, Favorite } from '@prisma/client';
+
+// Sem ordem pedida, o Postgres joga a receita editada para o fim.
+const BY_CREATION = { createdAt: 'asc' } as const;
 
 @Injectable()
 export class RecipesService {
   constructor(private prisma: PrismaService) {}
 
   async getAll(): Promise<Recipe[]> {
-    return this.prisma.recipe.findMany();
+    return this.prisma.recipe.findMany({ orderBy: BY_CREATION });
   }
 
-  async getAllWithFavorites(userId?: string) {
+  async getAllWithFavorites(userId: string) {
     const recipes = await this.prisma.recipe.findMany({
+      orderBy: BY_CREATION,
       include: {
-        favorites: userId
-          ? {
-              where: { userId },
-              select: { id: true },
-            }
-          : false,
+        favorites: { where: { userId }, select: { id: true } },
         ingredients: true,
       },
     });
 
     return recipes.map((recipe) => ({
       ...recipe,
-      userLiked: userId ? recipe.favorites.length > 0 : false,
+      userLiked: recipe.favorites.length > 0,
       favorites: undefined,
     }));
   }
@@ -42,35 +42,30 @@ export class RecipesService {
     return recipe;
   }
 
-  async getByIdWithFavorite(id: string, userId?: string) {
+  async getByIdWithFavorite(id: string, userId: string) {
     const recipe = await this.prisma.recipe.findUnique({
       where: { id },
       include: {
         ingredients: true,
-        favorites: userId
-          ? {
-              where: { userId },
-              select: { id: true },
-            }
-          : false,
+        favorites: { where: { userId }, select: { id: true } },
       },
     });
     if (!recipe) throw new NotFoundException('Receita não encontrada');
     return {
       ...recipe,
-      userLiked: userId ? recipe.favorites.length > 0 : false,
+      userLiked: recipe.favorites.length > 0,
       favorites: undefined,
     };
   }
 
-  async create(data: CreateRecipeDto): Promise<Recipe> {
+  async create(userId: string, data: CreateRecipeDto): Promise<Recipe> {
     if (!data.ingredients || data.ingredients.length === 0) {
       throw new BadRequestException(
         'A receita deve ter pelo menos um ingrediente',
       );
     }
     const user = await this.prisma.user.findUnique({
-      where: { id: data.createdById },
+      where: { id: userId },
     });
     if (!user) throw new NotFoundException('Usuário criador não encontrado');
     return this.prisma.recipe.create({
@@ -79,7 +74,7 @@ export class RecipesService {
         description: data.description,
         instructions: data.instructions,
         category: data.category,
-        createdById: data.createdById,
+        createdById: userId,
         ingredients: {
           create: data.ingredients,
         },
@@ -87,9 +82,20 @@ export class RecipesService {
     });
   }
 
-  async update(id: string, data: UpdateRecipeDto): Promise<Recipe> {
-    const recipe = await this.prisma.recipe.findUnique({ where: { id } });
-    if (!recipe) throw new NotFoundException('Receita não encontrada');
+  /** Só quem criou a receita pode editar ou excluir. */
+  private async checkOwner(id: string, userId: string) {
+    const recipe = await this.getById(id);
+    if (recipe.createdById !== userId) {
+      throw new ForbiddenException('Esta receita é de outra pessoa');
+    }
+  }
+
+  async update(
+    id: string,
+    userId: string,
+    data: UpdateRecipeDto,
+  ): Promise<Recipe> {
+    await this.checkOwner(id, userId);
     if (data.ingredients && data.ingredients.length === 0) {
       throw new BadRequestException(
         'A receita deve ter pelo menos um ingrediente',
@@ -112,9 +118,8 @@ export class RecipesService {
     });
   }
 
-  async delete(id: string): Promise<Recipe> {
-    const recipe = await this.prisma.recipe.findUnique({ where: { id } });
-    if (!recipe) throw new NotFoundException('Receita não encontrada');
+  async delete(id: string, userId: string): Promise<Recipe> {
+    await this.checkOwner(id, userId);
     return this.prisma.recipe.delete({ where: { id } });
   }
 
@@ -150,6 +155,7 @@ export class RecipesService {
   async getFavoritesByUser(userId: string) {
     const favorites = await this.prisma.favorite.findMany({
       where: { userId },
+      orderBy: { recipe: BY_CREATION },
       include: { recipe: { include: { ingredients: true } } },
     });
     return favorites.map((fav) => ({
@@ -161,6 +167,7 @@ export class RecipesService {
   async getByUser(userId: string) {
     return this.prisma.recipe.findMany({
       where: { createdById: userId },
+      orderBy: BY_CREATION,
       include: { ingredients: true, favorites: true },
     });
   }

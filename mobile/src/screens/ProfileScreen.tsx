@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -30,11 +30,15 @@ import { MARGEM, cor, fonte } from "../ui/tema";
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, logout } = useAuth();
-  const { fetchRecipes, setRecipes } = useRecipesStore();
+  const { fetchRecipes, removeRecipe, excluidas } = useRecipesStore();
   const avisar = useAviso((a) => a.avisar);
   const insets = useSafeAreaInsets();
   const largura = useWindowDimensions().width - MARGEM * 2;
-  const [myRecipes, setMyRecipes] = useState<Recipe[]>([]);
+  const [carregadas, setCarregadas] = useState<Recipe[]>([]);
+  const myRecipes = useMemo(
+    () => carregadas.filter((r) => !excluidas.includes(r.id)),
+    [carregadas, excluidas]
+  );
   const [loading, setLoading] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [aExcluir, setAExcluir] = useState<Recipe | null>(null);
@@ -50,11 +54,11 @@ export default function ProfileScreen({ navigation }: any) {
   async function fetchMyRecipes() {
     setLoading(true);
     try {
-      const res = await api.get(`/recipes/by-user/${user.id}`);
-      setMyRecipes(res.data);
+      const res = await api.get("/recipes/mine");
+      setCarregadas(res.data);
       setFalhou(false);
     } catch {
-      setMyRecipes([]);
+      setCarregadas([]);
       setFalhou(true);
     }
     setLoading(false);
@@ -66,20 +70,14 @@ export default function ProfileScreen({ navigation }: any) {
     setExcluindo(true);
     try {
       await api.delete(`/recipes/${aExcluir.id}`);
-      setMyRecipes((atuais) => atuais.filter((r) => r.id !== aExcluir.id));
+      removeRecipe(aExcluir.id);
       setAExcluir(null);
       avisar("Receita excluída.");
-      fetchRecipes(user.id);
+      fetchRecipes();
     } catch (e) {
       setErroExcluir(mensagemDeErro(e, "A receita não foi excluída. Tente de novo."));
     }
     setExcluindo(false);
-  }
-
-  function handleLogout() {
-    logout();
-    setRecipes([]);
-    navigation.getParent()?.reset({ index: 0, routes: [{ name: "Login" }] });
   }
 
   if (!user) return <View style={s.tela} />;
@@ -99,7 +97,7 @@ export default function ProfileScreen({ navigation }: any) {
             </Botao>
           </View>
           <View style={{ flexGrow: 1 }}>
-            <Botao tipo="contorno" onPress={handleLogout}>
+            <Botao tipo="contorno" onPress={logout}>
               Sair
             </Botao>
           </View>

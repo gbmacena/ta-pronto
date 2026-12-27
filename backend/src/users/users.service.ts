@@ -6,24 +6,17 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto, UpdateUserDto } from './users.dto';
-import { User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+
+// O que a API devolve de um usuário: a senha, mesmo criptografada, nunca sai.
+const CAMPOS_PUBLICOS = { id: true, name: true, email: true };
+export type PublicUser = { id: string; name: string; email: string };
 
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  async getAll(): Promise<User[]> {
-    return await this.prisma.user.findMany();
-  }
-
-  async getById(id: string): Promise<User> {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    return user;
-  }
-
-  async create(data: CreateUserDto): Promise<User> {
+  async create(data: CreateUserDto): Promise<PublicUser> {
     const existing = await this.prisma.user.findUnique({
       where: { email: data.email },
     });
@@ -38,10 +31,11 @@ export class UsersService {
         password: hashedPassword,
         name: data.name,
       },
+      select: CAMPOS_PUBLICOS,
     });
   }
 
-  async update(id: string, data: UpdateUserDto): Promise<User> {
+  async update(id: string, data: UpdateUserDto): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('Usuário não encontrado');
     if (data.email) {
@@ -59,13 +53,17 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id },
       data,
+      select: CAMPOS_PUBLICOS,
     });
   }
 
-  async delete(id: string): Promise<User> {
+  async delete(id: string): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('Usuário não encontrado');
-    return await this.prisma.user.delete({ where: { id } });
+    return await this.prisma.user.delete({
+      where: { id },
+      select: CAMPOS_PUBLICOS,
+    });
   }
 
   async findByEmail(email: string) {
