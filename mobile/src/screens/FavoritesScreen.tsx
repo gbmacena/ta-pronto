@@ -72,6 +72,7 @@ export default function FavoritesScreen() {
       <StatusBar style="light" />
       <Varal
         receitas={visiveis}
+        busca={search}
         topo={topo}
         carregando={loading && favorites.length === 0}
         aoAbrir={(id) => navigation.navigate("DetalheReceita", { id })}
@@ -91,7 +92,7 @@ export default function FavoritesScreen() {
           ) : (
             <Estado
               titulo="Nenhum favorito encontrado"
-              texto="Confira a palavra buscada."
+              texto="Confira a busca. Para vários ingredientes, separe por vírgula: ovo, leite."
               acao="Ver todos"
               aoAgir={() => setSearch("")}
             />

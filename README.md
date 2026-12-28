@@ -4,9 +4,9 @@ Aplicativo de celular para guardar, buscar e organizar receitas. Fiz pensando na
 
 ## Telas
 
-### Entrar, lista de receitas e receita aberta
+### Entrar, lista de receitas, busca por ingredientes e receita aberta
 
-![Entrar, lista de receitas, ingredientes e modo de preparo](./previews/receitas.png)
+![Entrar, lista de receitas, busca por "ovo, leite" e receita aberta](./previews/receitas.png)
 
 ### Criar, favoritos e perfil
 
@@ -18,6 +18,7 @@ Aplicativo de celular para guardar, buscar e organizar receitas. Fiz pensando na
 - Visualização de receitas de outros usuários
 - Favoritar receitas para acesso rápido
 - Cadastro, login e edição de perfil
+- Busca por nome, categoria ou ingredientes: "ovo, leite" mostra as receitas que levam os dois
 - Filtro de receitas por categoria
 - Autenticação via JWT: só quem criou a receita pode editar ou excluir
 - Documentação da API com Swagger
@@ -83,6 +84,11 @@ Aperte `a` para abrir no emulador Android ou `i` no simulador do iPhone. O proje
 cd backend
 npm test          # não precisa de banco
 npm run test:e2e  # precisa do banco do .env
+```
+
+```bash
+cd mobile
+npm test          # a busca de receitas
 ```
 
 ## Autor

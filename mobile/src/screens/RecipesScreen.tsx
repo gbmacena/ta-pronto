@@ -90,6 +90,7 @@ export default function RecipesScreen() {
       <StatusBar style="light" />
       <Varal
         receitas={visiveis}
+        busca={search}
         topo={topo}
         carregando={loading && recipes.length === 0}
         aoAbrir={(id) => navigation.navigate("DetalheReceita", { id })}
@@ -111,7 +112,7 @@ export default function RecipesScreen() {
           ) : (
             <Estado
               titulo="Nenhuma receita encontrada"
-              texto="Confira a palavra buscada ou a categoria escolhida."
+              texto="Confira a busca e a categoria. Para vários ingredientes, separe por vírgula: ovo, leite."
               acao="Ver todas"
               aoAgir={() => {
                 setSearch("");

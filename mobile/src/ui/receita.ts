@@ -28,19 +28,57 @@ export function semAcento(texto?: string | null) {
     .toLowerCase();
 }
 
-type Buscavel = { title: string; category?: string };
+type Buscavel = {
+  title: string;
+  category?: string;
+  ingredients?: { name: string }[];
+};
 
+const palavras = (texto: string) =>
+  semAcento(texto).split(/[^a-z0-9]+/).filter(Boolean);
+
+/** "ovos" vira "ovo" e "limoes" vira "limao". */
+const singular = (p: string) =>
+  p.length > 3 ? p.replace(/[ao]es$/, "ao").replace(/s$/, "") : p;
+
+/** Toda palavra do termo começa alguma palavra do texto. "ovo" não acha "novo". */
+function contem(texto: string, termo: string) {
+  const doTexto = palavras(texto);
+  return palavras(termo).every((t) =>
+    doTexto.some((p) => p.startsWith(t) || singular(p).startsWith(singular(t)))
+  );
+}
+
+/** "ovo, leite" são dois termos. */
+const termos = (busca: string) =>
+  busca.split(",").filter((t) => palavras(t).length > 0);
+
+const noNome = (r: Buscavel, termo: string) =>
+  contem(r.title, termo) ||
+  (!!r.category && contem(nomeCategoria(r.category), termo));
+
+const ingredienteCom = (r: Buscavel, termo: string) =>
+  r.ingredients?.find((i) => contem(i.name, termo))?.name;
+
+/** Cada termo tem que estar no nome, na categoria ou em um ingrediente. */
 export function filtrar<T extends Buscavel>(
   receitas: T[],
   busca: string,
   categoria: string | null
 ) {
-  const alvo = semAcento(busca).trim();
+  const procurados = termos(busca);
   return receitas.filter(
     (r) =>
       (!categoria || r.category === categoria) &&
-      (!alvo ||
-        semAcento(r.title).includes(alvo) ||
-        (!!r.category && semAcento(nomeCategoria(r.category)).includes(alvo)))
+      procurados.every((t) => noNome(r, t) || !!ingredienteCom(r, t))
   );
+}
+
+/** O que o cartão mostra para explicar por que a receita apareceu. */
+export function ingredientesBuscados(receita: Buscavel, busca: string) {
+  const nomes = termos(busca)
+    .filter((t) => !noNome(receita, t))
+    .map((t) => ingredienteCom(receita, t))
+    .filter((nome) => !!nome);
+  return [...new Set(nomes)].join(", ").replace(/, ([^,]*)$/, " e $1");
 }

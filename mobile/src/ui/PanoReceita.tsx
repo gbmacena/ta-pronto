@@ -32,10 +32,12 @@ type Props = {
   escala: number;
   onPress: () => void;
   corda?: number;
+  /** Ingredientes que fizeram a receita aparecer na busca. */
+  leva?: string;
 };
 
 /** Uma receita: um pano pendurado no varal. A primeira da fila traz a corda. */
-function PanoReceita({ receita, largura, escala, onPress, corda }: Props) {
+function PanoReceita({ receita, largura, escala, onPress, corda, leva }: Props) {
   const b = bordado(receita.category, receita.id, receita.title);
   const letra = letraDoTitulo(receita.title, largura, escala);
   return (
@@ -45,6 +47,8 @@ function PanoReceita({ receita, largura, escala, onPress, corda }: Props) {
       activeOpacity={0.85}
       accessibilityRole="button"
       accessibilityLabel={`${receita.title}, ${nomeCategoria(receita.category)}${
+        leva ? `, leva ${leva}` : ""
+      }${
         receita.userLiked ? ", nos favoritos" : ""
       }`}
     >
@@ -59,6 +63,11 @@ function PanoReceita({ receita, largura, escala, onPress, corda }: Props) {
         >
           {receita.title}
         </Text>
+        {leva ? (
+          <Text style={s.leva} numberOfLines={3}>
+            Leva {leva}
+          </Text>
+        ) : null}
         <View style={s.rodape}>
           <Text style={s.categoria}>{nomeCategoria(receita.category)}</Text>
           {receita.userLiked ? (
@@ -99,6 +108,7 @@ const s = StyleSheet.create({
   corda: { position: "absolute", top: 8, left: -MARGEM, height: 2, backgroundColor: "#fff" },
   risco: { height: 68, alignItems: "center", justifyContent: "flex-end", marginBottom: 10 },
   titulo: { fontFamily: fonte.forte, color: cor.texto },
+  leva: { fontFamily: fonte.texto, fontSize: 15, lineHeight: 19, color: cor.linha, marginTop: 4 },
   rodape: {
     marginTop: "auto",
     paddingTop: 5,
