@@ -12,8 +12,8 @@ export default function Busca({ valor, aoMudar }: Props) {
       <Feather name="search" size={20} color={cor.linha} />
       <TextInput
         style={s.texto}
-        placeholder="Nome ou categoria"
-        accessibilityLabel="Buscar por nome ou categoria"
+        placeholder="Nome ou ingredientes"
+        accessibilityLabel="Buscar por nome, categoria ou ingredientes separados por vírgula"
         placeholderTextColor={cor.textoSuave}
         value={valor}
         onChangeText={aoMudar}

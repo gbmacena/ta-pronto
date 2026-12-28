@@ -2,12 +2,15 @@ import React from "react";
 import { FlatList, StyleSheet, View, useWindowDimensions } from "react-native";
 import type { Recipe } from "../store/recipesStore";
 import PanoReceita, { PanoEmBranco } from "./PanoReceita";
+import { ingredientesBuscados } from "./receita";
 import { MARGEM } from "./tema";
 
 const VAO = 14;
 
 type Props = {
   receitas: Recipe[];
+  /** Texto buscado, para o cartão dizer qual ingrediente foi achado. */
+  busca: string;
   topo: React.ReactElement;
   carregando: boolean;
   /** O que mostrar quando não há receita para pendurar. */
@@ -16,7 +19,7 @@ type Props = {
 };
 
 /** Lista de receitas em Receitas e Favoritos. */
-export default function Varal({ receitas, topo, carregando, vazio, aoAbrir }: Props) {
+export default function Varal({ receitas, busca, topo, carregando, vazio, aoAbrir }: Props) {
   const { width, fontScale } = useWindowDimensions();
   // Com a letra do sistema bem aumentada, um pano por linha.
   const colunas = fontScale > 1.3 ? 1 : 2;
@@ -38,6 +41,7 @@ export default function Varal({ receitas, topo, carregando, vazio, aoAbrir }: Pr
           receita={item}
           largura={largura}
           escala={fontScale}
+          leva={ingredientesBuscados(item, busca)}
           corda={index % colunas === 0 ? width : undefined}
           onPress={() => aoAbrir(item.id)}
         />
